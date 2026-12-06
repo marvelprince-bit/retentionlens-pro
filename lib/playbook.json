@@ -1,0 +1,161 @@
+{
+  "name": "RetentionLens Retention Playbook",
+  "version": "1.0",
+  "updated": "2026-12-06",
+  "entries": [
+    {
+      "id": "KB-01",
+      "title": "Shipping or fee shock",
+      "applies_when": "A shipping fee, service fee, minimum order or checkout charge rose shortly before repeat purchases or conversion fell.",
+      "signals": ["Drop concentrated at cart or checkout rather than at email open or site visit", "Timing lines up with a fee or threshold change", "Cart abandonment rises while browsing and add-to-cart stay stable", "Complaints mention shipping, fees or total price at checkout"],
+      "low_cost_test": "Restore or cap the old fee for a randomly selected share of returning buyers at checkout, keep a holdout on the current fee, and compare checkout completion and repeat purchase rate.",
+      "cost_drivers": "Fee subsidy paid on every order in the treatment arm, including orders that would have happened anyway.",
+      "common_trap": "Treating a checkout friction problem as a brand or loyalty problem and answering it with a storewide discount.",
+      "metrics": ["checkout completion rate", "repeat purchase rate", "contribution margin per order"],
+      "keywords": ["shipping", "fee", "delivery charge", "checkout", "cart", "abandonment", "threshold", "surcharge", "minimum order"]
+    },
+    {
+      "id": "KB-02",
+      "title": "Price versus value perception",
+      "applies_when": "Customers say the product is not worth the price, or a price increase preceded the decline across the whole funnel.",
+      "signals": ["Decline appears across segments, not one step of the funnel", "Exit surveys or tickets cite price or value", "Sensitivity is higher for low-tenure customers than loyal ones", "A competitor or list price change happened in the same window"],
+      "low_cost_test": "Test a targeted offer only for the at-risk segment that cites price, against a holdout, before any broad discount.",
+      "cost_drivers": "Discount on every order in the treated group, plus any campaign cost.",
+      "common_trap": "Assuming price is the cause because a discount is the easiest action to approve.",
+      "metrics": ["conversion rate", "average order value", "price-cited cancellations"],
+      "keywords": ["price", "expensive", "value", "worth", "increase", "cost", "afford", "cheaper"]
+    },
+    {
+      "id": "KB-03",
+      "title": "Late or unreliable delivery",
+      "applies_when": "On-time delivery fell, a carrier or warehouse changed, or customers report late, missing or damaged orders.",
+      "signals": ["On-time delivery or delivery window adherence dropped", "Carrier, warehouse or routing change before the decline", "Cancellations or complaints cite late, missing or damaged orders", "Churn concentrated in affected regions or delivery days"],
+      "low_cost_test": "Fix or switch the delivery path for a subset of regions or customers and compare retention with unaffected regions; pair the business metric with the operational metric.",
+      "cost_drivers": "Carrier upgrade or penalty clauses, reshipment and credit costs; mostly fixed or per-shipment, not a margin giveaway.",
+      "common_trap": "Rolling out a fix because the operational metric recovered, without checking that repeat purchase recovered too.",
+      "metrics": ["on-time delivery rate", "late or damaged order share", "repeat purchase or renewal rate"],
+      "keywords": ["late", "delivery", "carrier", "on-time", "damaged", "missing", "warehouse", "logistics", "delay", "window"]
+    },
+    {
+      "id": "KB-04",
+      "title": "Product quality or defect issue",
+      "applies_when": "A product change, supplier change, release or batch preceded rising returns, defects or negative reviews.",
+      "signals": ["Return or defect rate rose", "Reviews or tickets cite quality, broken, wrong or stale items", "Decline concentrated in one product, SKU or release", "Supplier, formula or packaging change in the same period"],
+      "low_cost_test": "Correct the defect for one product line or batch and compare repurchase rate of customers who received corrected versus affected items.",
+      "cost_drivers": "Supplier or engineering fix cost, replacements and refunds.",
+      "common_trap": "Discounting a product customers already distrust, which does not restore confidence.",
+      "metrics": ["return rate", "defect rate", "review score", "repurchase rate"],
+      "keywords": ["quality", "defect", "broken", "return", "review", "bug", "stale", "wrong item", "supplier", "release"]
+    },
+    {
+      "id": "KB-05",
+      "title": "Onboarding or activation failure",
+      "applies_when": "New customers churn early, before they reach first value, while tenured customers are stable.",
+      "signals": ["Churn concentrated in the first weeks or first orders", "Low completion of setup or first key action", "Tickets ask how to get started", "A signup or onboarding flow changed"],
+      "low_cost_test": "Give a random share of new customers guided onboarding or a setup call and compare activation and 60 to 90 day retention against a holdout.",
+      "cost_drivers": "Staff time or content production; fixed cost, no margin giveaway.",
+      "common_trap": "Offering a discount to people who never learned to use the product.",
+      "metrics": ["activation rate", "time to first value", "early churn rate"],
+      "keywords": ["onboarding", "activation", "setup", "first order", "new customer", "trial", "getting started", "early churn"]
+    },
+    {
+      "id": "KB-06",
+      "title": "Slow or failed support",
+      "applies_when": "Response times grew, tickets went unresolved, or customers say they could not get help.",
+      "signals": ["First response or resolution time increased", "Unresolved or escalated tickets rose", "Churned customers had open tickets", "Complaints mention automated replies or no answer"],
+      "low_cost_test": "Assign priority support to a random set of at-risk accounts and compare renewal or repeat rate with accounts on standard support.",
+      "cost_drivers": "Support staffing hours, often fixed per pilot.",
+      "common_trap": "Paying customers to stay instead of fixing the experience that made them leave.",
+      "metrics": ["first response time", "resolution time", "churn rate of customers with open tickets"],
+      "keywords": ["support", "ticket", "response", "unresolved", "help", "automated reply", "escalation", "sla", "service"]
+    },
+    {
+      "id": "KB-07",
+      "title": "Competitor switching",
+      "applies_when": "Customers name a competitor, a competitor launched an offer, or win-back calls reveal a switch.",
+      "signals": ["Exit reasons or calls name a competitor", "Competitor launch or promotion in the same period", "Churn concentrated in the segment the competitor targets", "Customers mention a missing feature the competitor has"],
+      "low_cost_test": "Run a targeted switching-back offer or feature message to the affected segment only, against a holdout.",
+      "cost_drivers": "Targeted incentive or feature work; cost scales with the segment, not the whole base.",
+      "common_trap": "Matching a competitor's price across the whole customer base when only one segment is switching.",
+      "metrics": ["share of churn naming a competitor", "segment churn rate", "win-back rate"],
+      "keywords": ["competitor", "switch", "alternative", "rival", "moved to", "cheaper option", "feature gap"]
+    },
+    {
+      "id": "KB-08",
+      "title": "Seasonality or customer mix shift",
+      "applies_when": "The decline matches a seasonal pattern or follows a change in which customers were acquired.",
+      "signals": ["The same dip appears in prior years", "A recent acquisition campaign brought lower-intent customers", "Cohort retention is stable when compared like for like", "Channel mix changed"],
+      "low_cost_test": "Compare against the same period last year and against matched cohorts by channel before running any intervention.",
+      "cost_drivers": "Analyst time only.",
+      "common_trap": "Spending to fix a decline that is normal for the season or caused by who was acquired.",
+      "metrics": ["year over year retention", "retention by acquisition channel", "cohort retention curves"],
+      "keywords": ["seasonal", "holiday", "quarter", "cohort", "campaign", "channel", "mix", "acquisition", "last year"]
+    },
+    {
+      "id": "KB-09",
+      "title": "Data or tracking error",
+      "applies_when": "A metric moved sharply after a tracking, definition, platform or reporting change.",
+      "signals": ["Sudden step change rather than a gradual trend", "Analytics, tagging, attribution or CRM change on the same date", "Other systems such as orders or billing do not show the same drop", "Metric definition or cohort window changed"],
+      "low_cost_test": "Reconcile the metric against a second source such as orders, billing or the payment processor before acting.",
+      "cost_drivers": "Analyst time only.",
+      "common_trap": "Launching an intervention to fix a decline that exists only in the dashboard.",
+      "metrics": ["metric reconciled to source system", "event volume before and after the change"],
+      "keywords": ["tracking", "tag", "analytics", "definition", "migration", "reporting", "dashboard change", "data", "attribution"]
+    },
+    {
+      "id": "KB-10",
+      "title": "Discount leakage to customers who would have stayed",
+      "applies_when": "A broad discount is proposed for a group that includes many customers likely to buy or renew anyway.",
+      "signals": ["Offer targets the whole base or a large segment", "A meaningful share of the group buys without an incentive", "No holdout group is planned", "Margin per order is thin relative to the discount"],
+      "low_cost_test": "Hold out a random share of the target group, measure incremental buyers only, and target the offer to customers whose behavior shows real risk.",
+      "cost_drivers": "Discount paid on every order from the treated group, including orders that would have happened anyway.",
+      "common_trap": "Counting every buyer who used the code as saved, when many would have bought without it.",
+      "metrics": ["incremental conversion versus holdout", "discount cost per incremental buyer", "contribution margin after discount"],
+      "keywords": ["discount", "coupon", "promo", "blanket", "all customers", "win-back", "offer", "percent off"]
+    },
+    {
+      "id": "KB-11",
+      "title": "Promotion fatigue and trained discount waiting",
+      "applies_when": "Frequent promotions preceded the decline, or customers buy mainly when discounts appear.",
+      "signals": ["Purchases cluster around promotions", "Full price conversion is falling", "Promotion frequency increased", "Customers ask when the next sale is"],
+      "low_cost_test": "Pause or reduce promotions for a random share of customers and compare full price purchase rate and total margin over a full cycle.",
+      "cost_drivers": "Short term revenue risk in the treatment group.",
+      "common_trap": "Answering a decline caused by discounting with another discount.",
+      "metrics": ["share of orders using a promotion", "full price conversion", "margin per customer"],
+      "keywords": ["promotion", "sale", "fatigue", "waiting for discount", "frequent offers", "full price"]
+    },
+    {
+      "id": "KB-12",
+      "title": "B2B champion loss or low adoption",
+      "applies_when": "The internal sponsor left, active seats or usage fell, or the account stopped engaging before renewal.",
+      "signals": ["Active users or seats declined", "Champion or admin changed roles or left", "Usage of key features fell", "No executive engagement in recent months"],
+      "low_cost_test": "Run a re-onboarding and executive sponsor program for a random subset of at-risk accounts and compare usage recovery and renewal.",
+      "cost_drivers": "Customer success hours; fixed per account.",
+      "common_trap": "Offering a renewal discount to an account that no longer uses the product.",
+      "metrics": ["active seats", "weekly active users", "renewal rate"],
+      "keywords": ["seats", "champion", "admin", "usage", "adoption", "active users", "sponsor", "renewal", "account"]
+    },
+    {
+      "id": "KB-13",
+      "title": "Product reliability or performance regression (software)",
+      "applies_when": "A release, outage, latency increase or unresolved bug preceded churn signals.",
+      "signals": ["Incidents, latency or error rates increased", "Priority bugs open for days or weeks", "Customers cite the product not working", "Drop follows a specific release date"],
+      "low_cost_test": "Ship the fix or a hotfix to affected accounts first and compare usage and renewal intent against accounts that receive it later.",
+      "cost_drivers": "Engineering time; fixed cost.",
+      "common_trap": "Discounting the price of a product that is not working for the customer.",
+      "metrics": ["error rate", "latency", "open priority bugs", "usage after fix"],
+      "keywords": ["bug", "outage", "latency", "sync", "release", "crash", "slow", "error", "regression", "downtime"]
+    },
+    {
+      "id": "KB-14",
+      "title": "Stock-outs or availability gaps",
+      "applies_when": "Popular items were out of stock or unavailable, pushing customers to buy elsewhere.",
+      "signals": ["Out of stock rate rose on top sellers", "Searches or visits without purchase rose for specific items", "Complaints mention unavailable items", "Decline concentrated in affected categories"],
+      "low_cost_test": "Restore availability or offer back-in-stock alerts for affected items and compare repurchase of affected customers against unaffected ones.",
+      "cost_drivers": "Inventory carrying cost and expedited supply; not a margin giveaway.",
+      "common_trap": "Discounting the items customers could not buy in the first place.",
+      "metrics": ["in-stock rate", "repurchase rate of affected customers", "lost demand estimate"],
+      "keywords": ["stock", "out of stock", "inventory", "unavailable", "sold out", "availability", "backorder"]
+    }
+  ]
+}

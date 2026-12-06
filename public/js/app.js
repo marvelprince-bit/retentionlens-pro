@@ -1,0 +1,432 @@
+import { evaluateAll, fmt, KINDS, economicGate } from "./finance.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const state = {
+  caseId: null, image: null, csv: null,
+  extract: null, evidence: [], fi: {}, interventions: [],
+  analysis: null, analyzedSig: null, saved: false, rating: 0, playbook: null
+};
+
+const FI_ROWS = [
+  ["target_pool", "Customers targeted", "count"],
+  ["baseline_rate", "Current rate (no action)", "%"],
+  ["prior_rate", "Earlier healthy rate", "%"],
+  ["value_per_conversion", "Revenue per converting customer", "$"],
+  ["margin_pct", "Contribution margin", "%"]
+];
+
+/* ---------- utilities ---------- */
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2200); }
+function show(el, on) { (typeof el === "string" ? $(el) : el).classList.toggle("hidden", !on); }
+function srcTag(src, edited) { return edited ? `<span class="tag src-edited">edited</span>` : `<span class="tag src-${esc(src)}">${esc(src)}</span>`; }
+function sig() { return JSON.stringify([state.evidence.map((e) => e.value_text), FI_ROWS.map(([k]) => state.fi[k]?.value), state.interventions.map((i) => [i.discount_pct?.value, i.per_conversion_cost?.value, i.fixed_cost?.value])]); }
+
+async function api(path, body) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 70000);
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+    let j = null;
+    try { j = await r.json(); } catch { /* ignore */ }
+    if (!r.ok) throw Object.assign(new Error(j?.error || `Request failed (${r.status})`), { status: r.status, detail: j?.detail });
+    return j;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("The analysis took too long. Please try again.");
+    if (e instanceof TypeError) throw new Error("Could not reach the analysis service. Check the connection and try again.");
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- image and CSV intake ---------- */
+async function compressImage(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Please use a PNG, JPG or WEBP image.");
+  if (file.size > 15 * 1024 * 1024) throw new Error("That image is over 15 MB. Please use a smaller screenshot.");
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("That file could not be read as an image.")); i.src = url; });
+  const max = 1800, scale = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+  const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const dataUrl = cv.toDataURL("image/jpeg", 0.86);
+  URL.revokeObjectURL(url);
+  return { mimeType: "image/jpeg", data: dataUrl.split(",")[1], url: dataUrl, name: file.name || "pasted image" };
+}
+
+async function setImage(file) {
+  try {
+    state.image = await compressImage(file);
+    $("#preview").src = state.image.url; show("#preview", true); show("#rmImg", true); show("#dropEmpty", false);
+    show("#inputError", false);
+  } catch (e) { inputError(e.message); }
+}
+function clearImage() { state.image = null; $("#preview").removeAttribute("src"); show("#preview", false); show("#rmImg", false); show("#dropEmpty", true); }
+
+function setCsv(name, text) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return inputError("That CSV has no data rows.");
+  const kept = lines.slice(0, 301).join("\n").slice(0, 40000);
+  state.csv = { name, text: kept, rows: lines.length - 1, truncated: lines.length > 301 || kept.length >= 40000 };
+  $("#csvName").textContent = `${name} (${state.csv.rows} rows${state.csv.truncated ? ", first 300 sent" : ""})`;
+  $("#csvPrev").textContent = lines.slice(0, 6).join("\n"); show("#csvPrev", true); show("#rmCsv", true);
+}
+function clearCsv() { state.csv = null; $("#csvName").textContent = "No CSV added"; show("#csvPrev", false); show("#rmCsv", false); }
+
+function inputError(msg) { $("#inputError").textContent = msg; show("#inputError", true); }
+
+/* ---------- samples ---------- */
+let SAMPLES = [];
+async function loadSamples() {
+  SAMPLES = await (await fetch("samples/cases.json")).json();
+  $("#samples").innerHTML = SAMPLES.map((s) => `<button class="chip" type="button" data-sample="${esc(s.id)}">${esc(s.label)}</button>`).join("");
+  $$("#samples .chip").forEach((b) => b.addEventListener("click", () => useSample(b.dataset.sample)));
+}
+async function useSample(id) {
+  const s = SAMPLES.find((x) => x.id === id); if (!s) return;
+  resetResults();
+  state.caseId = id;
+  $$("#samples .chip").forEach((c) => c.classList.toggle("active", c.dataset.sample === id));
+  $("#situation").value = s.situation; $("#proposal").value = s.proposal;
+  clearImage(); clearCsv();
+  if (s.image) { const b = await (await fetch(s.image)).blob(); await setImage(new File([b], s.image.split("/").pop(), { type: b.type || "image/jpeg" })); }
+  if (s.csv) { const t = await (await fetch(s.csv)).text(); setCsv(s.csv.split("/").pop(), t); }
+  toast(`Loaded sample: ${s.title}`);
+}
+
+/* ---------- progress ---------- */
+let timer = null;
+function progress(step) {
+  const order = ["read", "econ", "kb", "judge"];
+  $("#progress").classList.add("on");
+  $$(".pstep").forEach((p) => {
+    const i = order.indexOf(p.dataset.p), cur = order.indexOf(step);
+    p.classList.toggle("done", step === "done" || i < cur);
+    p.classList.toggle("active", i === cur);
+  });
+}
+function startTimer() { const t0 = Date.now(); clearInterval(timer); timer = setInterval(() => { $("#elapsed").textContent = `${Math.round((Date.now() - t0) / 1000)}s`; }, 500); }
+function stopProgress() { clearInterval(timer); $("#progress").classList.remove("on"); }
+
+/* ---------- main flow ---------- */
+async function evaluate() {
+  show("#inputError", false); show("#runError", false); show("#savedNote", false);
+  const situation = $("#situation").value.trim(), proposal = $("#proposal").value.trim();
+  if (!state.image && !state.csv && situation.length < 15) return inputError("Add evidence first: an image, a CSV, or a few sentences describing what happened.");
+  if (proposal.length < 5) return inputError("Describe what management proposes to do, for example a discount, who receives it and the budget.");
+  $("#evaluate").disabled = true; startTimer(); progress("read");
+  try {
+    const ex = await api("/api/extract", { image: state.image && { mimeType: state.image.mimeType, data: state.image.data }, csv: state.csv?.text, situation, proposal });
+    applyExtract(ex, { situation, proposal });
+    progress("econ"); renderEvidence(); renderEconomics();
+    await new Promise((r) => setTimeout(r, 250));
+    progress("kb");
+    const an = await analyzeNow();
+    progress("done");
+    applyAnalysis(an);
+  } catch (e) {
+    const loaded = state.caseId && (await tryLoadSaved(state.caseId, e.message));
+    if (!loaded) {
+      $("#runError").innerHTML = `${esc(e.message)} <button class="btn sm" id="retryBtn" type="button" style="margin-left:8px">Try again</button>`;
+      show("#runError", true); $("#retryBtn").onclick = evaluate;
+    }
+  } finally { stopProgress(); $("#evaluate").disabled = false; }
+}
+
+function applyExtract(ex, typed) {
+  state.extract = ex;
+  state.evidence = ex.evidence.map((e) => ({ ...e }));
+  state.fi = clone(ex.finance_inputs);
+  state.interventions = [ex.proposed_intervention, ...ex.alternatives].map(clone);
+  state.caseInfo = { title: ex.case_title, business_type: ex.business_type, management_belief: ex.management_belief, situation: typed.situation, proposal: typed.proposal };
+}
+
+async function analyzeNow() {
+  setTimeout(() => progress("judge"), 2500);
+  return api("/api/analyze", { caseInfo: state.caseInfo, evidence: state.evidence, finance_inputs: state.fi, interventions: state.interventions });
+}
+
+function applyAnalysis(an) {
+  state.analysis = an;
+  state.analyzedSig = sig();
+  $("#results").classList.add("on");
+  renderAll();
+  $("#verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function reassess() {
+  $("#reassess").disabled = true; $("#reassess").textContent = "Reassessing...";
+  show("#runError", false);
+  try { const an = await analyzeNow(); applyAnalysis(an); toast("Reassessed with your corrected figures"); }
+  catch (e) { $("#runError").textContent = e.message; show("#runError", true); }
+  finally { $("#reassess").disabled = false; $("#reassess").textContent = "Reassess with corrected figures"; }
+}
+
+async function tryLoadSaved(id, why) {
+  try {
+    const r = await fetch(`samples/saved/${id}.json`, { cache: "no-store" });
+    if (!r.ok) return false;
+    const s = await r.json();
+    applyExtract(s.extract, s.typed);
+    state.saved = true;
+    applyAnalysis(s.analysis);
+    $("#savedNote").innerHTML = `The live AI service did not respond (${esc(why)}). Showing a saved analysis of this sample case from ${esc(s.saved_at)}. Edits and economics still work live. <button class="btn sm" id="retryLive" type="button" style="margin-left:8px">Retry live</button>`;
+    show("#savedNote", true); $("#retryLive").onclick = evaluate;
+    return true;
+  } catch { return false; }
+}
+
+/* ---------- rendering ---------- */
+function renderAll() { renderVerdict(); renderEconomics(); renderEvidence(); renderHyps(); renderAgainst(); renderPilot(); renderKb(); renderMeta(); updateStale(); }
+
+function ivName(id) { return state.interventions.find((i) => i.id === id)?.name || id; }
+
+function renderVerdict() {
+  const a = state.analysis, v = a.verdict;
+  const cls = v.proposal_status === "Approve" ? "s-approve" : v.proposal_status === "Reject" ? "s-reject" : "s-test";
+  $("#vstatus").className = `vstatus ${cls}`;
+  $("#vstatus").innerHTML = `<small>Management proposal</small>${esc(v.proposal_status)}`;
+  $("#vcase").textContent = state.caseInfo?.title || "Case";
+  $("#vh").textContent = v.headline;
+  $("#vrec").innerHTML = `Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b>`;
+  $("#vreason").textContent = v.reason;
+  const adj = a.checks?.adjustments || [];
+  $("#vadj").innerHTML = adj.map((x) => `<div class="alert info" style="margin:10px 0 0">${esc(x)}</div>`).join("");
+  const ins = a.insufficient_evidence;
+  show("#insufficient", ins);
+  if (ins) $("#insufficient").innerHTML = `<b>Insufficient evidence for a confident diagnosis.</b> Answer these to sharpen the analysis:<ul class="clean">${a.sharpening_questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
+  const inj = state.extract?.instructions_in_evidence || [];
+  show("#injection", inj.length > 0);
+  if (inj.length) $("#injection").innerHTML = `<b>Instructions found inside the evidence were ignored.</b> The uploaded material contained text trying to direct the analysis, for example: "${esc(inj[0].slice(0, 140))}". It was treated as data only.`;
+}
+
+function feasClass(f) {
+  if (!f) return "";
+  if (/Low bar|Plausible/.test(f)) return "good";
+  if (/Demanding|No prior/.test(f)) return "mid";
+  return "bad";
+}
+
+function costCell(iv, field, label, unit) {
+  const c = iv[field];
+  const st = c?.status || "needs_input";
+  const val = c?.value ?? "";
+  return `<div style="margin:2px 0"><span class="evq">${label}</span><br>
+    <input class="edit ${st === "needs_input" || val === "" ? "need" : ""}" inputmode="decimal" data-iv="${esc(iv.id)}" data-cost="${field}" value="${esc(val)}" aria-label="${esc(label)} for ${esc(iv.name)}" placeholder="enter"> <span class="evq">${unit}</span>
+    <span class="tag st-${esc(st)}" title="${esc(c?.basis || "")}">${st === "needs_input" ? "needs input" : st}</span>
+    ${st === "illustrative" && c?.basis ? `<div class="evq" style="max-width:260px">${esc(c.basis)}</div>` : ""}</div>`;
+}
+
+function renderEconomics() {
+  const evs = evaluateAll(state.fi, state.interventions);
+  const rec = state.analysis?.verdict?.recommended_intervention_id;
+  const head = `<tr><th>Option</th><th>Cost inputs</th><th>Spend at risk</th><th>Leakage</th><th>Break-even extra customers</th><th>Share of lost customers needed</th><th>Feasibility</th><th>Pilot size per arm</th></tr>`;
+  const rows = state.interventions.map((iv, i) => {
+    const e = evs[i];
+    const inputs = iv.kind === "discount_pct" ? costCell(iv, "discount_pct", "Discount", "%") : iv.kind === "per_conversion_cost" ? costCell(iv, "per_conversion_cost", "Cost per converting customer", "$") : "";
+    let cells;
+    if (e.status === "missing_base") cells = `<td colspan="6" class="evq">Enter the missing decision inputs in section 03 to compute.</td>`;
+    else if (e.status === "missing_cost") cells = `<td colspan="6" class="evq">Enter the cost to compute. No cost is assumed.</td>`;
+    else {
+      const be = e.status === "cannot_break_even" ? "Never" : fmt.int(e.break_even_rounded);
+      cells = `<td class="num">${fmt.money(e.spend_at_risk)}</td><td class="num">${fmt.money(e.leakage)}</td><td class="num">${be}${e.lift_vs_baseline != null && e.status === "ok" ? `<div class="evq">+${fmt.ratio(e.lift_vs_baseline)} vs baseline</div>` : ""}</td>
+      <td class="num">${e.share_of_headroom != null ? fmt.ratio(e.share_of_headroom) : "n/a"}${e.headroom != null ? `<div class="evq">of ${fmt.int(e.headroom)} lost</div>` : ""}</td>
+      <td><span class="feas ${feasClass(e.feasibility)}">${esc(e.feasibility)}</span>${e.cost_status === "illustrative" ? `<div class="evq">uses an illustrative cost</div>` : ""}</td>
+      <td class="num">${e.pilot ? fmt.int(e.pilot.n_per_arm) : "n/a"}</td>`;
+    }
+    return `<tr class="${iv.id === rec ? "rec" : ""}"><td><b>${esc(iv.name)}</b><br>${iv.is_proposed ? `<span class="tag src-assumed">management proposal</span>` : ""}${iv.id === rec ? ` <span class="tag src-edited">recommended</span>` : ""}<div class="evq">${esc(KINDS[iv.kind] || iv.kind)}</div><div class="evq">${esc(iv.description || "")}</div></td>
+      <td>${inputs}${costCell(iv, "fixed_cost", "Fixed cost", "$")}</td>${cells}</tr>`;
+  }).join("");
+  $("#ecoTable").innerHTML = head + rows;
+  const notes = [];
+  const p = evs.find((e) => e.id === "P");
+  if (p && p.status === "ok") notes.push(`Management's proposal pays ${fmt.money(p.leakage)} to customers who would have converted anyway, and needs ${fmt.int(p.break_even_rounded)} extra customers just to break even.`);
+  if (p && p.status === "cannot_break_even") notes.push(`Management's proposal costs more per customer than the margin each customer brings, so it loses money at any volume.`);
+  evs.forEach((e) => (e.notes || []).forEach((n) => notes.push(`${ivName(e.id)}: ${n}`)));
+  $("#ecoNotes").innerHTML = notes.map((n) => `<p class="evq" style="margin:8px 0 0">${esc(n)}</p>`).join("");
+  $$("#ecoTable input[data-cost]").forEach((inp) => inp.addEventListener("input", onCostEdit));
+  return evs;
+}
+
+function renderEvidence() {
+  $("#fiTable").innerHTML = `<tr><th>Input</th><th>Value</th><th>Source</th></tr>` + FI_ROWS.map(([k, label, unit]) => {
+    const f = state.fi[k] || { value: null, source: "missing", note: "" };
+    const miss = f.value === null || f.value === "";
+    return `<tr><td>${esc(label)}<div class="evq">${esc(f.note || "")}</div></td>
+      <td><input class="edit ${miss && k !== "prior_rate" ? "need" : ""}" inputmode="decimal" data-fi="${k}" value="${esc(f.value ?? "")}" placeholder="${k === "prior_rate" ? "optional" : "needed"}" aria-label="${esc(label)}"> <span class="evq">${unit}</span></td>
+      <td>${srcTag(miss ? "missing" : f.source, f.edited)}</td></tr>`;
+  }).join("");
+  $("#evTable").innerHTML = `<tr><th>ID</th><th>Fact</th><th>Value</th><th>Source</th></tr>` + state.evidence.map((e, i) => `<tr id="ev-${esc(e.id)}"><td class="num">${esc(e.id)}</td><td>${esc(e.label)}</td>
+      <td><input class="edit wide" data-ev="${i}" value="${esc(e.value_text)}" aria-label="Value for ${esc(e.label)}"></td>
+      <td title="${esc(e.location)}">${srcTag(e.source, e.edited)}</td></tr>`).join("");
+  const w = state.extract?.extraction_warnings || [];
+  $("#extractWarn").innerHTML = w.length ? `<div class="alert warn">Check these: ${w.map(esc).join(" ")}</div>` : "";
+  $$("#fiTable input").forEach((inp) => inp.addEventListener("input", onFiEdit));
+  $$("#evTable input").forEach((inp) => inp.addEventListener("input", onEvEdit));
+}
+
+function citeChips(h) {
+  return `<div class="cites">${h.evidence_ids.map((id) => `<button class="cite ev" type="button" data-goto="ev-${esc(id)}" title="${esc(state.evidence.find((e) => e.id === id)?.label || "")}">${esc(id)}</button>`).join("")}${h.playbook_ids.map((id) => `<button class="cite kb" type="button" data-kb="${esc(id)}">${esc(id)} ${esc(kbTitle(id))}</button>`).join("")}${h.playbook_ids.length ? "" : `<span class="evq">no playbook entry matched</span>`}</div>`;
+}
+function kbTitle(id) { return state.playbook?.entries.find((e) => e.id === id)?.title || ""; }
+
+function renderHyps() {
+  const hs = state.analysis.hypotheses;
+  $("#hyps").innerHTML = hs.map((h) => `<div class="hyp"><div class="h"><span class="cause">${h.rank}. ${esc(h.cause)}</span><span class="conf conf-${esc(h.confidence)}">${esc(h.confidence)} confidence</span></div>
+    <p>${esc(h.reasoning)}</p><p class="wcm"><b>What would change this:</b> ${esc(h.would_change_my_mind)}</p>${citeChips(h)}</div>`).join("") || `<p class="evq">No hypotheses returned.</p>`;
+  $$("#hyps [data-goto]").forEach((b) => b.onclick = () => { const r = document.getElementById(b.dataset.goto); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.style.outline = "2px solid var(--cyan)"; setTimeout(() => r.style.outline = "", 1600); } });
+  $$("#hyps [data-kb]").forEach((b) => b.onclick = () => openKb(b.dataset.kb));
+}
+
+function renderAgainst() {
+  $("#against").innerHTML = state.analysis.case_against_proposal.map((x) => `<li>${esc(x)}</li>`).join("");
+  $("#ivNotes").innerHTML = state.analysis.intervention_notes.map((n) => `<li><b>${esc(ivName(n.intervention_id))}:</b> ${esc(n.assessment)} <span class="evq">Key risk: ${esc(n.key_risk)}</span></li>`).join("");
+}
+
+function renderPilot() {
+  const p = state.analysis.pilot;
+  const ev = evaluateAll(state.fi, state.interventions).find((e) => e.id === p.intervention_id);
+  const size = ev?.pilot ? `${fmt.int(ev.pilot.n_per_arm)} customers per arm to detect the break-even lift (${fmt.pct(ev.pilot.p_control * 100)} to ${fmt.pct(ev.pilot.p_treatment * 100)}, alpha 0.05, power 0.80)` : "Not computable until costs and base inputs are complete, or the pool is too small for a powered test.";
+  const items = [["Intervention", ivName(p.intervention_id)], ["Treatment group", p.treatment], ["Holdout group", p.holdout], ["Primary metric", p.primary_metric], ["Guardrail metric", p.guardrail_metric], ["Duration", `${p.duration_days} days`], ["Sample size (computed)", size], ["Scale rule", p.scale_rule], ["Stop rule", p.stop_rule]];
+  $("#pilot").innerHTML = items.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join("");
+}
+
+function renderKb() {
+  const r = state.analysis.retrieval;
+  $("#kbHint").textContent = `Retention Playbook v${r.version}. Top ${r.ranked.length} of ${state.playbook?.entries.length || 14} entries retrieved for this case (${r.mode === "hybrid" ? "semantic embeddings blended with keyword signals" : r.mode === "keyword_fallback" ? "keyword fallback; embeddings unavailable" : r.mode}). Only these entries were given to the AI. Click an entry to read it.`;
+  $("#kbList").innerHTML = r.ranked.map((x) => {
+    const e = r.entries.find((y) => y.id === x.id) || state.playbook?.entries.find((y) => y.id === x.id) || {};
+    return `<div class="kbrow" id="kb-${esc(x.id)}"><div class="top"><span><b class="cite kb" style="cursor:default">${esc(x.id)}</b> ${esc(x.title)} ${x.cited ? `<span class="tag src-edited">cited</span>` : `<span class="tag src-computed">retrieved, not cited</span>`}</span>
+      <span class="evq">match ${x.score.toFixed(2)}<span class="scorebar"><i style="width:${Math.max(4, Math.min(100, x.score * 100))}%"></i></span></span></div>
+      <div class="kbbody"><b>Applies when:</b> ${esc(e.applies_when)}<br><b>Signals:</b> ${esc((e.signals || []).join("; "))}<br><b>Low-cost test:</b> ${esc(e.low_cost_test)}<br><b>Common trap:</b> ${esc(e.common_trap)}</div></div>`;
+  }).join("");
+  $$("#kbList .kbrow .top").forEach((t) => t.onclick = () => t.parentElement.classList.toggle("open"));
+}
+
+function renderMeta() {
+  const a = state.analysis;
+  $("#sumText").textContent = a.executive_summary;
+  const removed = a.checks?.removed_citations?.length ? ` | ${a.checks.removed_citations.length} unsupported citation(s) removed` : "";
+  $("#meta").textContent = `Analysis model: ${a.meta?.model || "n/a"} | Extraction: ${state.extract?.meta?.model || "n/a"} | Playbook v${a.retrieval?.version}${removed}${state.saved ? " | saved sample run" : ""}`;
+}
+
+function updateStale() {
+  const stale = !!state.analysis && sig() !== state.analyzedSig;
+  $("#stale").classList.toggle("on", stale);
+  ["#verdictCard", "#hypCard", "#againstCard", "#ivCard", "#pilotCard"].forEach((s) => $(s).classList.toggle("isstale", stale));
+}
+
+/* ---------- edits ---------- */
+function parseNum(v) { const n = Number(String(v).replace(/[$,%\s]/g, "")); return v === "" || Number.isNaN(n) ? null : n; }
+function afterEdit() { renderEconomics(); if (state.analysis) { renderPilot(); updateStale(); } }
+function onFiEdit(e) {
+  const k = e.target.dataset.fi; const v = parseNum(e.target.value);
+  state.fi[k] = { ...(state.fi[k] || {}), value: v, source: v === null ? "missing" : (state.fi[k]?.source === "missing" ? "text" : state.fi[k]?.source), edited: true, note: state.fi[k]?.note || "" };
+  e.target.classList.toggle("need", v === null && k !== "prior_rate");
+  const tag = e.target.closest("tr").lastElementChild; tag.innerHTML = srcTag("text", true);
+  afterEdit();
+}
+function onEvEdit(e) {
+  const i = Number(e.target.dataset.ev); const ev = state.evidence[i];
+  ev.value_text = e.target.value; ev.value_number = parseNum(e.target.value); ev.edited = true;
+  e.target.closest("tr").lastElementChild.innerHTML = srcTag(ev.source, true);
+  if (state.analysis) updateStale();
+}
+function onCostEdit(e) {
+  const iv = state.interventions.find((x) => x.id === e.target.dataset.iv); const f = e.target.dataset.cost;
+  const v = parseNum(e.target.value);
+  iv[f] = { value: v, status: v === null ? "needs_input" : "stated", basis: v === null ? "Needs input" : "Entered by user" };
+  const pos = e.target.selectionStart, id = e.target.dataset.iv + f;
+  afterEdit();
+  const again = $(`#ecoTable input[data-iv="${iv.id}"][data-cost="${f}"]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch { /* number-like inputs */ } }
+  void id;
+}
+
+/* ---------- brief ---------- */
+function briefData() {
+  const a = state.analysis, evs = evaluateAll(state.fi, state.interventions);
+  return { a, evs, stale: sig() !== state.analyzedSig };
+}
+function buildBriefHtml() {
+  const { a, evs, stale } = briefData(); const v = a.verdict; const p = a.pilot;
+  const ecoRows = evs.map((e) => `<tr><td>${esc(e.name)}${e.is_proposed ? " (proposal)" : ""}${e.id === v.recommended_intervention_id ? " (recommended)" : ""}</td><td>${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.spend_at_risk) : "input needed"}</td><td>${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.leakage) : ""}</td><td>${e.status === "ok" ? fmt.int(e.break_even_rounded) : e.status === "cannot_break_even" ? "Never" : ""}</td><td>${e.share_of_headroom != null ? fmt.ratio(e.share_of_headroom) : "n/a"}</td><td>${esc(e.feasibility || "")}${e.cost_status === "illustrative" ? " (illustrative cost)" : ""}</td></tr>`).join("");
+  return `<h1>Retention Decision Brief: ${esc(state.caseInfo.title)}</h1>
+  <div class="muted">RetentionLens Pro | ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })} | Playbook v${esc(a.retrieval.version)}${stale ? " | NOTE: figures edited after this analysis; reassess before deciding" : ""}</div>
+  <h2>Decision</h2><p><b>Management proposal: ${esc(v.proposal_status)}.</b> ${esc(v.headline)} Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b>. ${esc(v.reason)}</p>
+  <h2>Economics (computed)</h2><table><tr><th>Option</th><th>Spend at risk</th><th>Leakage</th><th>Break-even extra customers</th><th>Share of lost customers needed</th><th>Feasibility</th></tr>${ecoRows}</table>
+  <h2>Ranked hypotheses</h2><ol>${a.hypotheses.map((h) => `<li><b>${esc(h.cause)}</b> (${esc(h.confidence)}; evidence ${esc(h.evidence_ids.join(", "))}; playbook ${esc(h.playbook_ids.join(", ") || "none")}). ${esc(h.reasoning)}</li>`).join("")}</ol>
+  <h2>Case against the proposal</h2><ul>${a.case_against_proposal.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+  <h2>Pilot</h2><p><b>Treatment:</b> ${esc(p.treatment)} <b>Holdout:</b> ${esc(p.holdout)} <b>Primary metric:</b> ${esc(p.primary_metric)}. <b>Guardrail:</b> ${esc(p.guardrail_metric)}. <b>Duration:</b> ${p.duration_days} days. <b>Scale if:</b> ${esc(p.scale_rule)} <b>Stop if:</b> ${esc(p.stop_rule)}</p>
+  <p class="muted">Hypotheses are not proven causes; the pilot is the test. Economics are calculated by deterministic formulas from the figures shown in the app.</p>`;
+}
+function briefText() {
+  const { a, evs } = briefData(); const v = a.verdict; const p = a.pilot;
+  const L = [`RETENTION DECISION BRIEF: ${state.caseInfo.title}`, ``, `Management proposal: ${v.proposal_status}. ${v.headline}`, `Recommended pilot: ${ivName(v.recommended_intervention_id)}. ${v.reason}`, ``, `ECONOMICS`];
+  evs.forEach((e) => L.push(`- ${e.name}: ${e.status === "ok" ? `spend at risk ${fmt.money(e.spend_at_risk)}, break-even ${fmt.int(e.break_even_rounded)} extra customers, ${e.feasibility}` : e.status === "cannot_break_even" ? "cannot break even" : "cost input needed"}`));
+  L.push("", "HYPOTHESES"); a.hypotheses.forEach((h) => L.push(`${h.rank}. ${h.cause} (${h.confidence}; ${h.playbook_ids.join(", ") || "no playbook match"})`));
+  L.push("", "CASE AGAINST THE PROPOSAL"); a.case_against_proposal.forEach((x) => L.push(`- ${x}`));
+  L.push("", `PILOT: ${p.treatment} vs ${p.holdout}. Metric: ${p.primary_metric}. ${p.duration_days} days. Scale if: ${p.scale_rule} Stop if: ${p.stop_rule}`);
+  return L.join("\n");
+}
+
+/* ---------- feedback ---------- */
+function fbAll() { try { return JSON.parse(localStorage.getItem("rlpro_feedback") || "[]"); } catch { return []; } }
+function fbCount() { const n = fbAll().length; $("#fbCount").textContent = n ? `${n} feedback entr${n === 1 ? "y" : "ies"} saved in this browser` : ""; }
+function renderStars() {
+  $("#stars").innerHTML = [1, 2, 3, 4, 5].map((i) => `<button class="star ${i <= state.rating ? "on" : ""}" type="button" role="radio" aria-checked="${i === state.rating}" aria-label="${i} of 5" data-r="${i}">${i <= state.rating ? "★" : "☆"}</button>`).join("");
+  $$("#stars .star").forEach((b) => b.onclick = () => { state.rating = Number(b.dataset.r); renderStars(); });
+}
+
+/* ---------- playbook drawer ---------- */
+async function loadPlaybook() {
+  try { state.playbook = await (await fetch("/api/playbook")).json(); } catch { state.playbook = null; }
+  if (!state.playbook) { $("#kbAll").innerHTML = `<p class="evq">Playbook unavailable.</p>`; return; }
+  $("#kbAll").innerHTML = `<p class="evq">Version ${esc(state.playbook.version)}, updated ${esc(state.playbook.updated)}. ${state.playbook.entries.length} entries.</p>` + state.playbook.entries.map((e) => `<div class="kbrow open" id="kball-${esc(e.id)}"><div class="top"><span><b class="cite kb" style="cursor:default">${esc(e.id)}</b> ${esc(e.title)}</span></div><div class="kbbody"><b>Applies when:</b> ${esc(e.applies_when)}<br><b>Signals:</b> ${esc(e.signals.join("; "))}<br><b>Low-cost test:</b> ${esc(e.low_cost_test)}<br><b>Cost drivers:</b> ${esc(e.cost_drivers)}<br><b>Common trap:</b> ${esc(e.common_trap)}</div></div>`).join("");
+}
+function openKb(id) { $("#kbDrawer").classList.add("on"); const el = document.getElementById(`kball-${id}`); if (el) { el.scrollIntoView({ block: "start" }); el.style.outline = "2px solid var(--lime)"; setTimeout(() => el.style.outline = "", 1800); } }
+
+function resetResults() {
+  state.extract = null; state.analysis = null; state.analyzedSig = null; state.saved = false; state.rating = 0;
+  $("#results").classList.remove("on"); show("#runError", false); show("#savedNote", false); show("#inputError", false);
+  renderStars();
+}
+
+/* ---------- wiring ---------- */
+function wire() {
+  const drop = $("#drop"), fi = $("#fileInput");
+  drop.onclick = (e) => { if (e.target.id !== "rmImg") fi.click(); };
+  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } };
+  fi.onchange = () => { if (fi.files[0]) setImage(fi.files[0]); fi.value = ""; };
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("drag"); }));
+  drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) setImage(f); });
+  document.addEventListener("paste", (e) => { const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/")); if (it) { setImage(it.getAsFile()); toast("Image pasted"); } });
+  $("#rmImg").onclick = (e) => { e.stopPropagation(); clearImage(); };
+  $("#csvBtn").onclick = () => $("#csvInput").click();
+  $("#csvInput").onchange = async () => { const f = $("#csvInput").files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) return inputError("CSV is over 5 MB. Export a summary or the relevant rows."); setCsv(f.name, await f.text()); $("#csvInput").value = ""; };
+  $("#rmCsv").onclick = clearCsv;
+  $("#evaluate").onclick = evaluate;
+  $("#reassess").onclick = reassess;
+  $("#newCase").onclick = () => { resetResults(); clearImage(); clearCsv(); $("#situation").value = ""; $("#proposal").value = ""; state.caseId = null; $$("#samples .chip").forEach((c) => c.classList.remove("active")); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  $("#situation").addEventListener("input", () => { state.caseId = state.caseId && SAMPLES.find((s) => s.id === state.caseId)?.situation === $("#situation").value ? state.caseId : null; });
+  $("#printBrief").onclick = () => { $("#brief").innerHTML = buildBriefHtml(); window.print(); };
+  $("#copyBrief").onclick = async () => { try { await navigator.clipboard.writeText(briefText()); toast("Brief copied"); } catch { toast("Copy blocked by the browser"); } };
+  $("#fbSave").onclick = () => {
+    if (!state.rating) return toast("Pick a rating first");
+    const all = fbAll(); all.push({ at: new Date().toISOString(), case: state.caseInfo?.title, verdict: state.analysis?.verdict?.proposal_status, rating: state.rating, comment: $("#fbText").value.trim() });
+    try { localStorage.setItem("rlpro_feedback", JSON.stringify(all)); } catch { /* storage unavailable */ }
+    $("#fbText").value = ""; state.rating = 0; renderStars(); fbCount(); toast("Feedback saved. Thank you.");
+  };
+  $("#fbCopy").onclick = async () => { const all = fbAll(); if (!all.length) return toast("No feedback saved yet"); try { await navigator.clipboard.writeText(all.map((f) => `${f.at} | ${f.case} | verdict ${f.verdict} | ${f.rating}/5 | ${f.comment}`).join("\n")); toast("Feedback copied"); } catch { toast("Copy blocked by the browser"); } };
+  $$("[data-open]").forEach((b) => b.onclick = () => $("#" + b.dataset.open).classList.add("on"));
+  $$(".drawer").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.hasAttribute("data-close")) d.classList.remove("on"); }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$(".drawer.on").forEach((d) => d.classList.remove("on")); });
+}
+
+// Export the current run (used to create saved sample runs).
+window.__rlExport = () => JSON.stringify({ saved_at: new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }), typed: { situation: state.caseInfo?.situation, proposal: state.caseInfo?.proposal }, extract: state.extract, analysis: state.analysis });
+
+wire(); renderStars(); fbCount(); loadSamples(); loadPlaybook();
+void economicGate;

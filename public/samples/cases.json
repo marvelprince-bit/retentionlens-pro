@@ -1,0 +1,27 @@
+[
+  {
+    "id": "freshcrate",
+    "label": "Subscription: delivery slip",
+    "title": "FreshCrate meal kits",
+    "image": "samples/freshcrate.jpg",
+    "csv": "samples/freshcrate_deliveries.csv",
+    "situation": "Monthly retention in our at-risk cohort of 6,000 subscribers fell from 86% in August to 71% in November. Marketing believes subscribers are getting price sensitive as grocery inflation bites. Operations notes that reverting the Southwest zone to our previous carrier, PrimeHaul, would cost about $7 more per subscriber per month.",
+    "proposal": "Give all 6,000 at-risk subscribers 20% off next month's boxes, supported by a $2,500 email and SMS campaign."
+  },
+  {
+    "id": "roastcraft",
+    "label": "Ecommerce: repeat orders",
+    "title": "RoastCraft Direct coffee",
+    "image": "samples/roastcraft.jpg",
+    "situation": "Repeat purchase among first-time buyers fell from 17.5% to 9.0% this quarter. Marketing thinks customers forgot our brand after their first order.",
+    "proposal": "Send a 20% off win-back coupon to all 4,800 first-time buyers, with a $1,200 email and SMS campaign budget."
+  },
+  {
+    "id": "ledgerloop",
+    "label": "B2B software: renewals",
+    "title": "LedgerLoop AP automation",
+    "image": "samples/ledgerloop.jpg",
+    "situation": "45 mid-market accounts renew between January and March 2027 and the renewal forecast has dropped from our usual 88% to 62%. Account management believes Q1 budget cuts are driving the risk. Engineering estimates the QuickBooks sync hotfix plus a re-onboarding program for affected accounts at about $18,000 in total.",
+    "proposal": "Offer a 15% renewal discount to all 45 accounts to protect the quarter."
+  }
+]
