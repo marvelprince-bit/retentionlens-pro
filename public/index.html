@@ -93,11 +93,9 @@
     <nav class="rnav" id="rnav" aria-label="Result sections">
       <a href="#verdictCard" data-sec="verdictCard">Decision</a>
       <a href="#ecoCard" data-sec="ecoCard">Economics</a>
-      <a href="#evCard" data-sec="evCard">Evidence</a>
       <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Drivers</a>
       <a href="#pilotCard" data-sec="pilotCard" class="needs-analysis">Pilot</a>
-      <a href="#kbCard" data-sec="kbCard" class="needs-analysis">Knowledge base</a>
-      <a href="#exCard" data-sec="exCard" class="needs-analysis">Brief</a>
+      <a href="#kbCard" data-sec="kbCard" class="needs-analysis">Details</a>
     </nav>
     <div class="stale" id="stale">
       <span><b>Inputs changed after this evaluation.</b> Economics are current. Verdict, drivers and pilot reflect the prior inputs.</span>
@@ -112,6 +110,10 @@
         <div class="vrec" id="vrec"></div>
         <p class="vreason" id="vreason"></p>
         <div id="vadj"></div>
+        <div class="vact needs-analysis">
+          <button class="btn primary" id="printBrief" type="button">Download report (PDF)</button>
+          <button class="btn ghost" id="copyBrief" type="button">Copy summary</button>
+        </div>
       </div>
     </section>
 
@@ -132,14 +134,34 @@
       </div>
       <div class="whatif" id="whatif"></div>
       <div class="meters" id="meters"></div>
-      <details open style="margin-top:16px"><summary class="evq" style="cursor:pointer">Edit costs and see the full calculation</summary>
+      <details class="more" style="margin-top:14px"><summary>Show calculation detail and edit costs</summary>
       <div class="tablewrap" style="margin-top:10px"><table class="t" id="ecoTable"></table></div></details>
       <div id="ecoNotes"></div>
     </section>
 
+
+    <section class="card needs-analysis" id="hypCard" aria-labelledby="hypTitle">
+      <h2 id="hypTitle"><span class="sec-num">03</span> Drivers and counter-case</h2>
+      <p class="hint">Ranked hypotheses with cited evidence. Causality is established by the pilot.</p>
+      <div id="hyps"></div>
+      <div id="againstCard"><label class="f" style="margin-top:14px">Counter-case to the proposal</label><ul class="clean" id="against"></ul></div>
+    </section>
+
+
+    <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
+      <h2 id="piTitle"><span class="sec-num">04</span> Pilot design</h2>
+      <div class="pilot" id="pilot"></div>
+    </section>
+
+    <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
+      <details class="more"><summary><span class="sec-num">06</span> Knowledge base retrieval</summary>
+      <p class="hint" id="kbHint" style="margin-top:10px"></p>
+      <div id="kbList"></div></details>
+    </section>
+
     <section class="card" id="evCard" aria-labelledby="evTitle">
-      <h2 id="evTitle"><span class="sec-num">03</span> Evidence</h2>
-      <p class="hint">Each figure carries its source. Corrected figures are treated as confirmed inputs.</p>
+      <details class="more" id="evDetails"><summary><span class="sec-num">05</span> Evidence and sources <span class="evq" id="evCount"></span></summary>
+      <p class="hint" style="margin-top:10px">Each figure carries its source. Corrected figures are treated as confirmed inputs.</p>
       <div class="grid2">
         <div>
           <label class="f">Model inputs</label>
@@ -151,47 +173,12 @@
         </div>
       </div>
       <div id="extractWarn"></div>
+      </details>
     </section>
 
-    <section class="card needs-analysis" id="hypCard" aria-labelledby="hypTitle">
-      <h2 id="hypTitle"><span class="sec-num">04</span> Driver assessment</h2>
-      <p class="hint">Ranked hypotheses with supporting evidence and knowledge base citations. Causality is established by the pilot, not asserted.</p>
-      <div id="hyps"></div>
-    </section>
-
-    <div class="grid2 needs-analysis">
-      <section class="card" id="againstCard" aria-labelledby="agTitle">
-        <h2 id="agTitle"><span class="sec-num">05</span> Counter-case</h2>
-        <ul class="clean" id="against"></ul>
-      </section>
-      <section class="card" id="ivCard" aria-labelledby="ivTitle">
-        <h2 id="ivTitle"><span class="sec-num">06</span> Option assessment</h2>
-        <ul class="clean" id="ivNotes"></ul>
-      </section>
-    </div>
-
-    <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
-      <h2 id="piTitle"><span class="sec-num">07</span> Pilot design</h2>
-      <div class="pilot" id="pilot"></div>
-    </section>
-
-    <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
-      <h2 id="kbTitle"><span class="sec-num">08</span> Knowledge base retrieval</h2>
-      <p class="hint" id="kbHint"></p>
-      <div id="kbList"></div>
-    </section>
-
-    <section class="card needs-analysis" id="exCard" aria-labelledby="exTitle">
-      <h2 id="exTitle"><span class="sec-num">09</span> Decision brief</h2>
-      <p class="hint" id="sumText"></p>
-      <div class="row">
-        <button class="btn primary" id="printBrief" type="button">Export brief (PDF)</button>
-        <button class="btn" id="copyBrief" type="button">Copy summary</button>
-      </div>
-    </section>
 
     <section class="card needs-analysis" aria-labelledby="fbTitle">
-      <h2 id="fbTitle"><span class="sec-num">10</span> Pilot program feedback</h2>
+      <h2 id="fbTitle"><span class="sec-num">07</span> Pilot program feedback</h2>
       <p class="hint">Rate the decision value of this evaluation. Responses are stored on this device during the pilot and can be exported for the program owner.</p>
       <div class="row">
         <div class="stars" id="stars" role="radiogroup" aria-label="Usefulness rating"></div>
@@ -231,7 +218,8 @@
 
 <footer class="foot container"><span>RetentionLens Pro v1.2</span><span>Knowledge base v1.0 · 14 entries</span><span>Inputs processed in memory, not retained</span><span>Economics computed deterministically</span></footer>
 <div class="toast" id="toast" role="status"></div>
-<div id="brief"></div>
+<div id="brief" aria-hidden="true"></div>
+<script src="vendor/html2pdf.bundle.min.js" defer></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

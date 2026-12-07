@@ -3,7 +3,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 const root = new URL("../", import.meta.url).pathname;
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".csv": "text/csv" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".txt": "text/plain", ".png": "image/png", ".csv": "text/csv" };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   res.status = (c) => { res.statusCode = c; return res; };

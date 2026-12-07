@@ -262,8 +262,7 @@ function renderEconomics() {
   renderMeters(evs, rec);
   const notes = [];
   const p = evs.find((e) => e.id === "P");
-  if (p && p.status === "ok") notes.push(`Management's proposal pays ${fmt.money(p.leakage)} to customers who would have converted anyway, and needs ${fmt.int(p.break_even_rounded)} extra customers just to break even.`);
-  if (p && p.status === "cannot_break_even") notes.push(`Management's proposal costs more per customer than the margin each customer brings, so it loses money at any volume.`);
+  if (p && p.status === "cannot_break_even") notes.push(`The proposal costs more per customer than the margin each customer brings; it loses money at any volume.`);
   evs.forEach((e) => (e.notes || []).forEach((n) => notes.push(`${ivName(e.id)}: ${n}`)));
   $("#ecoNotes").innerHTML = notes.map((n) => `<p class="evq" style="margin:8px 0 0">${esc(n)}</p>`).join("");
   $$("#ecoTable input[data-cost]").forEach((inp) => inp.addEventListener("input", onCostEdit));
@@ -305,10 +304,6 @@ function renderKpis() {
     const sub = P.headroom != null ? `incremental customers required, against ${fmt.int(P.headroom)} lost` : "incremental customers required";
     tiles.push({ cls: P.share_of_headroom > 1 || P.status === "cannot_break_even" || P.required_rate > 100 ? "bad" : P.share_of_headroom > 0.6 ? "warn" : "good", l: "Break-even requirement", v: be, s: sub });
   } else tiles.push({ cls: "warn", l: "Proposal economics", v: "Input needed", vs: true, s: "Enter the missing figures in Evidence to price the proposal" });
-  if (R && R.id !== "P") {
-    tiles.push({ cls: R.status === "ok" && (R.share_of_headroom ?? 0) <= 0.6 ? "good" : "info", l: "Recommended alternative", v: R.name, vs: true, s: R.status === "ok" ? `${fmt.int(R.break_even_rounded)} customers to break even${R.share_of_headroom != null ? ` (${fmt.ratio(R.share_of_headroom)} of lost)` : ""} · ${fmt.money(R.spend_at_risk)} exposure` : "cost input needed to price it" });
-  } else if (state.analysis) tiles.push({ cls: "info", l: "Recommended pilot", v: state.interventions.find((i) => i.id === recId)?.name || "See verdict", vs: true, s: "Test it against a holdout before scaling" });
-  else tiles.push({ cls: "info", l: "Recommended alternative", v: "Pending", vs: true, s: "Option assessment in progress" });
   const h = state.analysis?.hypotheses?.[0];
   if (h) tiles.push({ cls: "info", l: "Primary driver", v: h.cause, vs: true, s: `${h.confidence} confidence${h.playbook_ids.length ? ` · ${h.playbook_ids.join(", ")}` : ""}` });
   else tiles.push({ cls: "info", l: "Primary driver", v: state.analysis ? "Insufficient evidence" : "Pending", vs: true, s: state.analysis ? "Additional inputs requested below" : "Knowledge base retrieval in progress" });
@@ -367,6 +362,7 @@ function renderEvidence() {
   $("#evTable").innerHTML = `<tr><th>ID</th><th>Fact</th><th>Value</th><th>Source</th></tr>` + state.evidence.map((e, i) => `<tr id="ev-${esc(e.id)}"><td class="num">${esc(e.id)}</td><td>${esc(e.label)}</td>
       <td><input class="edit wide" data-ev="${i}" value="${esc(e.value_text)}" aria-label="Value for ${esc(e.label)}"></td>
       <td title="${esc(e.location)}">${srcTag(e.source, e.edited)}</td></tr>`).join("");
+  $("#evCount").textContent = `${state.evidence.length} figures · ${FI_ROWS.filter(([k]) => state.fi[k]?.value != null).length} of ${FI_ROWS.length} model inputs found`;
   const w = state.extract?.extraction_warnings || [];
   $("#extractWarn").innerHTML = w.length ? `<div class="alert warn">Check these: ${w.map(esc).join(" ")}</div>` : "";
   $$("#fiTable input").forEach((inp) => inp.addEventListener("input", onFiEdit));
@@ -389,14 +385,13 @@ function renderHyps() {
 
 function renderAgainst() {
   $("#against").innerHTML = state.analysis.case_against_proposal.map((x) => `<li>${esc(x)}</li>`).join("");
-  $("#ivNotes").innerHTML = state.analysis.intervention_notes.map((n) => `<li><b>${esc(ivName(n.intervention_id))}:</b> ${esc(n.assessment)} <span class="evq">Key risk: ${esc(n.key_risk)}</span></li>`).join("");
 }
 
 function renderPilot() {
   const p = state.analysis.pilot;
   const ev = evaluateAll(state.fi, state.interventions).find((e) => e.id === p.intervention_id);
-  const size = ev?.pilot ? `${fmt.int(ev.pilot.n_per_arm)} customers per arm to detect the break-even lift (${fmt.pct(ev.pilot.p_control * 100)} to ${fmt.pct(ev.pilot.p_treatment * 100)}, alpha 0.05, power 0.80)` : "Not computable until costs and base inputs are complete, or the pool is too small for a powered test.";
-  const items = [["Intervention", ivName(p.intervention_id)], ["Treatment group", p.treatment], ["Holdout group", p.holdout], ["Primary metric", p.primary_metric], ["Guardrail metric", p.guardrail_metric], ["Duration", `${p.duration_days} days`], ["Sample size (computed)", size], ["Scale rule", p.scale_rule], ["Stop rule", p.stop_rule]];
+  const size = ev?.pilot ? `${fmt.int(ev.pilot.n_per_arm)} per group` : "sample size needs complete inputs";
+  const items = [["Treatment", p.treatment], ["Holdout", p.holdout], ["Metrics", `${p.primary_metric}; guardrail: ${p.guardrail_metric}`], ["Duration and sample", `${p.duration_days} days · ${size}`], ["Scale if", p.scale_rule], ["Stop if", p.stop_rule]];
   $("#pilot").innerHTML = items.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join("");
 }
 
@@ -414,7 +409,6 @@ function renderKb() {
 
 function renderMeta() {
   const a = state.analysis;
-  $("#sumText").textContent = a.executive_summary;
   const removed = a.checks?.removed_citations?.length ? ` · ${a.checks.removed_citations.length} unsupported citation(s) removed` : "";
   $("#meta").textContent = `Audit · evaluation ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · extraction ${state.extract?.meta?.model || "n/a"} · assessment ${a.meta?.model || "n/a"} · knowledge base v${a.retrieval?.version}${removed}${state.saved ? " · reference evaluation" : ""}`;
 }
@@ -422,7 +416,7 @@ function renderMeta() {
 function updateStale() {
   const stale = !!state.analysis && sig() !== state.analyzedSig;
   $("#stale").classList.toggle("on", stale);
-  ["#verdictCard", "#hypCard", "#againstCard", "#ivCard", "#pilotCard"].forEach((s) => $(s).classList.toggle("isstale", stale));
+  ["#verdictCard", "#hypCard", "#pilotCard"].forEach((s) => $(s).classList.toggle("isstale", stale));
 }
 
 /* ---------- edits ---------- */
@@ -519,6 +513,27 @@ function briefText() {
   return L.join("\n");
 }
 
+async function downloadReport() {
+  const btn = $("#printBrief"); if (btn.disabled) return;
+  const name = `RetentionLens Decision Record - ${(state.caseInfo?.title || "Evaluation").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60)}.pdf`;
+  const html = buildBriefHtml();
+  if (!window.html2pdf) { $("#brief").innerHTML = html; window.print(); return; }
+  btn.disabled = true; const label = btn.textContent; btn.textContent = "Preparing PDF...";
+  const sx = window.scrollX, sy = window.scrollY;
+  try {
+    window.scrollTo(0, 0);
+    await window.html2pdf().set({
+      margin: [0.45, 0.45, 0.5, 0.45], filename: name,
+      image: { type: "jpeg", quality: 0.96 },
+      html2canvas: { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"], avoid: [".bk-sec", ".bk-dec", ".bk-kpi", "tr", "li"] }
+    }).from(`<div class="bk-wrap">${html}</div>`, "string").save();
+    toast("Report downloaded");
+  } catch (e) { toast("PDF export failed. Opening print instead."); $("#brief").innerHTML = html; window.print(); }
+  finally { window.scrollTo(sx, sy); btn.disabled = false; btn.textContent = label; }
+}
+
 /* ---------- feedback ---------- */
 function fbAll() { try { return JSON.parse(localStorage.getItem("rlpro_feedback") || "[]"); } catch { return []; } }
 function fbCount() { const n = fbAll().length; $("#fbCount").textContent = n ? `${n} response${n === 1 ? "" : "s"} recorded on this device` : ""; }
@@ -559,11 +574,7 @@ function wire() {
   $("#reassess").onclick = reassess;
   $("#newCase").onclick = () => { resetResults(); clearImage(); clearCsv(); $("#situation").value = ""; $("#proposal").value = ""; state.caseId = null; $$("#samples .chip").forEach((c) => c.classList.remove("active")); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#situation").addEventListener("input", () => { state.caseId = state.caseId && SAMPLES.find((s) => s.id === state.caseId)?.situation === $("#situation").value ? state.caseId : null; });
-  $("#printBrief").onclick = () => {
-    $("#brief").innerHTML = buildBriefHtml();
-    const t = document.title; document.title = `RetentionLens Decision Record - ${(state.caseInfo?.title || "Evaluation").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()}`;
-    window.print(); setTimeout(() => { document.title = t; }, 1000);
-  };
+  $("#printBrief").onclick = downloadReport;
   $("#copyBrief").onclick = async () => { try { await navigator.clipboard.writeText(briefText()); toast("Summary copied"); } catch { toast("Copy blocked by the browser"); } };
   $("#fbSave").onclick = () => {
     if (!state.rating) return toast("Select a rating");
