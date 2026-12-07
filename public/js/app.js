@@ -159,6 +159,7 @@ function showPending() {
   $("#vrec").innerHTML = "Recommendation pending"; $("#vreason").innerHTML = '<span class="shimmer"></span><span class="shimmer" style="width:70%"></span>'; $("#vadj").innerHTML = "";
   show("#insufficient", false); show("#injection", false);
   $("#stale").classList.remove("on");
+  renderKpis(); renderWhatIf(); initNav();
   $("#verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -166,7 +167,7 @@ function applyAnalysis(an) {
   state.analysis = an;
   state.analyzedSig = sig();
   $("#results").classList.add("on"); $("#results").classList.remove("pending"); $("#verdictCard").classList.remove("vwait");
-  renderAll();
+  renderAll(); initNav();
 }
 
 async function reassess() {
@@ -192,7 +193,7 @@ async function tryLoadSaved(id, why) {
 }
 
 /* ---------- rendering ---------- */
-function renderAll() { renderVerdict(); renderEconomics(); renderEvidence(); renderHyps(); renderAgainst(); renderPilot(); renderKb(); renderMeta(); updateStale(); }
+function renderAll() { renderVerdict(); renderKpis(); renderWhatIf(); renderEconomics(); renderEvidence(); renderHyps(); renderAgainst(); renderPilot(); renderKb(); renderMeta(); updateStale(); }
 
 function ivName(id) { return state.interventions.find((i) => i.id === id)?.name || id; }
 
@@ -287,6 +288,69 @@ function renderMeters(evs, rec) {
   }).join("");
 }
 
+function renderKpis() {
+  const evs = evaluateAll(state.fi, state.interventions);
+  const P = evs.find((e) => e.id === "P");
+  const recId = state.analysis?.verdict?.recommended_intervention_id;
+  const R = recId ? evs.find((e) => e.id === recId) : null;
+  const tiles = [];
+  if (P && (P.status === "ok" || P.status === "cannot_break_even")) {
+    tiles.push({ cls: "bad", l: "Proposal puts at risk", v: fmt.money(P.spend_at_risk), s: `${fmt.money(P.leakage)} of it goes to customers who would have stayed or bought anyway` });
+    const be = P.status === "cannot_break_even" ? "Never" : fmt.int(P.break_even_rounded);
+    const sub = P.headroom != null ? `extra customers needed to break even, but only ${fmt.int(P.headroom)} were lost` : "extra customers needed to break even";
+    tiles.push({ cls: P.share_of_headroom > 1 || P.status === "cannot_break_even" || P.required_rate > 100 ? "bad" : P.share_of_headroom > 0.6 ? "warn" : "good", l: "Proposal break-even", v: be, s: sub });
+  } else tiles.push({ cls: "warn", l: "Proposal economics", v: "Input needed", vs: true, s: "Enter the missing figures in Evidence to price the proposal" });
+  if (R && R.id !== "P") {
+    tiles.push({ cls: R.status === "ok" && (R.share_of_headroom ?? 0) <= 0.6 ? "good" : "info", l: "Recommended instead", v: R.name, vs: true, s: R.status === "ok" ? `needs ${fmt.int(R.break_even_rounded)} customers back${R.share_of_headroom != null ? ` (${fmt.ratio(R.share_of_headroom)} of those lost)` : ""}, ${fmt.money(R.spend_at_risk)} at risk` : "cost input needed to price it" });
+  } else if (state.analysis) tiles.push({ cls: "info", l: "Recommended pilot", v: state.interventions.find((i) => i.id === recId)?.name || "See verdict", vs: true, s: "Test it against a holdout before scaling" });
+  else tiles.push({ cls: "info", l: "Recommended instead", v: "Weighing options", vs: true, s: "The AI is comparing the alternatives" });
+  const h = state.analysis?.hypotheses?.[0];
+  if (h) tiles.push({ cls: "info", l: "Most likely cause", v: h.cause, vs: true, s: `${h.confidence} confidence${h.playbook_ids.length ? ` · playbook ${h.playbook_ids.join(", ")}` : ""}` });
+  else tiles.push({ cls: "info", l: "Most likely cause", v: state.analysis ? "Not enough evidence" : "Weighing evidence", vs: true, s: state.analysis ? "See the questions below" : "Matching against the playbook" });
+  $("#kpis").innerHTML = tiles.map((t) => `<div class="kpi ${t.cls}"><div class="kl">${esc(t.l)}</div><div class="kv ${t.vs ? "sm" : ""}">${esc(t.v)}</div><div class="ks">${esc(t.s)}</div></div>`).join("");
+}
+
+const SLIDERS = [];
+function renderWhatIf() {
+  SLIDERS.length = 0;
+  const P = state.interventions.find((i) => i.id === "P");
+  const defs = [];
+  if (P?.kind === "discount_pct" && P.discount_pct?.value != null) defs.push({ key: "disc", label: "Discount offered", unit: "%", min: 0, max: Math.max(50, Math.ceil(P.discount_pct.value)), step: 1, get: () => P.discount_pct?.value, set: (v) => setCost(P, "discount_pct", v) });
+  if (P?.kind === "per_conversion_cost" && P.per_conversion_cost?.value != null) { const base = P.per_conversion_cost.value; defs.push({ key: "pcc", label: "Cost per customer", unit: "$", min: 0, max: Math.max(10, Math.ceil(base * 3)), step: 0.5, get: () => P.per_conversion_cost?.value, set: (v) => setCost(P, "per_conversion_cost", v) }); }
+  const fiDef = (k, label, unit, min, max, step) => (state.fi[k]?.value != null ? { key: k, label, unit, min, max, step, get: () => state.fi[k]?.value, set: (v) => { state.fi[k] = { ...(state.fi[k] || {}), value: v, edited: true, source: state.fi[k]?.source || "text" }; } } : null);
+  [fiDef("margin_pct", "Contribution margin", "%", 1, 95, 1), fiDef("baseline_rate", "Current rate, no action", "%", 0, 99, 0.5)].forEach((d) => d && defs.push(d));
+  if (!defs.length) { $("#whatif").innerHTML = ""; return; }
+  $("#whatif").innerHTML = `<div class="wihead"><span>What if? Drag to test the numbers live</span><button class="btn sm ghost" type="button" id="wiReset">Reset</button></div>` + defs.map((d) => `<div class="wi"><div class="wt">${esc(d.label)} <b id="wiv-${d.key}">${d.unit === "$" ? "$" : ""}${d.get()}${d.unit === "%" ? "%" : ""}</b></div>
+    <input type="range" id="wi-${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${d.get()}" aria-label="${esc(d.label)}">
+    <div class="wr"><span>${d.unit === "$" ? "$" : ""}${d.min}${d.unit === "%" ? "%" : ""}</span><span>${d.unit === "$" ? "$" : ""}${d.max}${d.unit === "%" ? "%" : ""}</span></div></div>`).join("");
+  const snapshot = { P: clone(P), fi: clone(state.fi) };
+  defs.forEach((d) => {
+    SLIDERS.push(d);
+    $(`#wi-${d.key}`).addEventListener("input", (e) => {
+      const v = Number(e.target.value); d.set(v);
+      $(`#wiv-${d.key}`).textContent = `${d.unit === "$" ? "$" : ""}${v}${d.unit === "%" ? "%" : ""}`;
+      afterEdit(); renderEvidence();
+      $("#meters").classList.remove("flash"); void $("#meters").offsetWidth; $("#meters").classList.add("flash");
+    });
+  });
+  $("#wiReset").onclick = () => {
+    const i = state.interventions.findIndex((x) => x.id === "P"); state.interventions[i] = clone(snapshot.P); state.fi = clone(snapshot.fi);
+    renderWhatIf(); renderEvidence(); afterEdit(); toast("Reset to the extracted figures");
+  };
+}
+function syncSliders() {
+  SLIDERS.forEach((d) => { const el = $(`#wi-${d.key}`); if (el && document.activeElement !== el && d.get() != null) { el.value = d.get(); $(`#wiv-${d.key}`).textContent = `${d.unit === "$" ? "$" : ""}${d.get()}${d.unit === "%" ? "%" : ""}`; } });
+}
+
+let navObserver = null;
+function initNav() {
+  if (navObserver) return;
+  navObserver = new IntersectionObserver((entries) => {
+    entries.forEach((en) => { if (en.isIntersecting) $$("#rnav a").forEach((a) => a.classList.toggle("on", a.dataset.sec === en.target.id)); });
+  }, { rootMargin: "-140px 0px -60% 0px", threshold: 0 });
+  $$("#rnav a").forEach((a) => { const t = document.getElementById(a.dataset.sec); if (t) navObserver.observe(t); });
+}
+
 function renderEvidence() {
   $("#fiTable").innerHTML = `<tr><th>Input</th><th>Value</th><th>Source</th></tr>` + FI_ROWS.map(([k, label, unit]) => {
     const f = state.fi[k] || { value: null, source: "missing", note: "" };
@@ -315,6 +379,7 @@ function renderHyps() {
     <div class="cbar"><i style="width:${h.confidence === "High" ? 90 : h.confidence === "Medium" ? 58 : 26}%"></i></div><p>${esc(h.reasoning)}</p><p class="wcm"><b>What would change this:</b> ${esc(h.would_change_my_mind)}</p>${citeChips(h)}</div>`).join("") || `<p class="evq">No hypotheses returned.</p>`;
   $$("#hyps [data-goto]").forEach((b) => b.onclick = () => { const r = document.getElementById(b.dataset.goto); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.style.outline = "2px solid var(--cyan)"; setTimeout(() => r.style.outline = "", 1600); } });
   $$("#hyps [data-kb]").forEach((b) => b.onclick = () => openKb(b.dataset.kb));
+  $$("#hyps [data-goto]").forEach((b) => { const row = () => document.getElementById(b.dataset.goto); b.onmouseenter = () => row()?.classList.add("hl"); b.onmouseleave = () => row()?.classList.remove("hl"); });
 }
 
 function renderAgainst() {
@@ -357,7 +422,7 @@ function updateStale() {
 
 /* ---------- edits ---------- */
 function parseNum(v) { const n = Number(String(v).replace(/[$,%\s]/g, "")); return v === "" || Number.isNaN(n) ? null : n; }
-function afterEdit() { renderEconomics(); if (state.analysis) { renderPilot(); updateStale(); } }
+function afterEdit() { renderEconomics(); renderKpis(); syncSliders(); if (state.analysis) { renderPilot(); updateStale(); } }
 function onFiEdit(e) {
   const k = e.target.dataset.fi; const v = parseNum(e.target.value);
   state.fi[k] = { ...(state.fi[k] || {}), value: v, source: v === null ? "missing" : (state.fi[k]?.source === "missing" ? "text" : state.fi[k]?.source), edited: true, note: state.fi[k]?.note || "" };
@@ -371,15 +436,18 @@ function onEvEdit(e) {
   e.target.closest("tr").lastElementChild.innerHTML = srcTag(ev.source, true);
   if (state.analysis) updateStale();
 }
-function onCostEdit(e) {
-  const iv = state.interventions.find((x) => x.id === e.target.dataset.iv); const f = e.target.dataset.cost;
-  const v = parseNum(e.target.value);
+function setCost(iv, f, v) {
   iv[f] = { value: v, status: v === null ? "needs_input" : "stated", basis: v === null ? "Needs input" : "Entered by user" };
   if (f === "discount_pct" && v !== null) {
     const re = /\d+(\.\d+)?\s?%/;
     if (re.test(iv.name)) iv.name = iv.name.replace(re, `${v}%`);
     if (iv.description && re.test(iv.description)) iv.description = iv.description.replace(re, `${v}%`);
   }
+}
+function onCostEdit(e) {
+  const iv = state.interventions.find((x) => x.id === e.target.dataset.iv); const f = e.target.dataset.cost;
+  const v = parseNum(e.target.value);
+  setCost(iv, f, v);
   const pos = e.target.selectionStart, id = e.target.dataset.iv + f;
   afterEdit();
   const again = $(`#ecoTable input[data-iv="${iv.id}"][data-cost="${f}"]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch { /* number-like inputs */ } }

@@ -90,6 +90,15 @@
   <div id="savedNote" class="alert info hidden"></div>
 
   <section id="results" aria-live="polite">
+    <nav class="rnav" id="rnav" aria-label="Result sections">
+      <a href="#verdictCard" data-sec="verdictCard">Decision</a>
+      <a href="#ecoCard" data-sec="ecoCard">Economics</a>
+      <a href="#evCard" data-sec="evCard">Evidence</a>
+      <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Causes</a>
+      <a href="#pilotCard" data-sec="pilotCard" class="needs-analysis">Pilot</a>
+      <a href="#kbCard" data-sec="kbCard" class="needs-analysis">Playbook</a>
+      <a href="#exCard" data-sec="exCard" class="needs-analysis">Share</a>
+    </nav>
     <div class="stale" id="stale">
       <span><b>Evidence changed after this analysis.</b> The economics below are updated. The verdict, hypotheses and pilot still reflect the earlier figures.</span>
       <button class="btn warn sm" id="reassess" type="button">Reassess with corrected figures</button>
@@ -106,19 +115,29 @@
       </div>
     </section>
 
+    <div class="kpis" id="kpis"></div>
+
     <div id="insufficient" class="alert warn hidden"></div>
     <div id="injection" class="alert warn hidden"></div>
 
-    <section class="card" aria-labelledby="ecoTitle">
+    <section class="card" id="ecoCard" aria-labelledby="ecoTitle">
       <h2 id="ecoTitle"><span class="sec-num">02</span> Intervention economics</h2>
-      <p class="hint">Calculated by code, not by the AI. Edit any cost and every figure updates instantly. Leakage is what you pay customers who would have stayed or bought anyway.</p>
+      <p class="hint">Calculated by code, not by the AI. Drag a slider or edit any cost and every figure updates instantly.</p>
+      <div class="gloss">
+        <span class="tip" tabindex="0" data-tip="Money paid to customers who would have stayed or bought anyway. A blanket discount pays them too.">Leakage</span>
+        <span class="tip" tabindex="0" data-tip="Total money the option puts at risk: leakage plus any fixed cost such as a campaign or a fix.">Spend at risk</span>
+        <span class="tip" tabindex="0" data-tip="How many extra customers the option must win back just to earn its cost back in margin.">Break-even</span>
+        <span class="tip" tabindex="0" data-tip="Customers lost since the earlier healthy rate. If break-even needs more than this, the option cannot pay back.">Lost customers</span>
+        <span class="tip" tabindex="0" data-tip="A random group that does not get the intervention, so the pilot measures the real effect, not what would have happened anyway.">Holdout</span>
+      </div>
+      <div class="whatif" id="whatif"></div>
       <div class="meters" id="meters"></div>
       <details open style="margin-top:16px"><summary class="evq" style="cursor:pointer">Edit costs and see the full calculation</summary>
       <div class="tablewrap" style="margin-top:10px"><table class="t" id="ecoTable"></table></div></details>
       <div id="ecoNotes"></div>
     </section>
 
-    <section class="card" aria-labelledby="evTitle">
+    <section class="card" id="evCard" aria-labelledby="evTitle">
       <h2 id="evTitle"><span class="sec-num">03</span> Evidence</h2>
       <p class="hint">Every figure shows where it came from. Correct anything the AI misread; edited figures are treated as confirmed.</p>
       <div class="grid2">
@@ -156,13 +175,13 @@
       <div class="pilot" id="pilot"></div>
     </section>
 
-    <section class="card needs-analysis" aria-labelledby="kbTitle">
+    <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
       <h2 id="kbTitle"><span class="sec-num">08</span> Playbook retrieval</h2>
       <p class="hint" id="kbHint"></p>
       <div id="kbList"></div>
     </section>
 
-    <section class="card needs-analysis" aria-labelledby="exTitle">
+    <section class="card needs-analysis" id="exCard" aria-labelledby="exTitle">
       <h2 id="exTitle"><span class="sec-num">09</span> Share the decision</h2>
       <p class="hint" id="sumText"></p>
       <div class="row">
