@@ -569,7 +569,7 @@ function recordDecision() {
     sig: fullSig(), simulated: true
   };
   try { const log = JSON.parse(localStorage.getItem("rlpro_decisions") || "[]"); log.push({ ...state.recorded, case: state.caseInfo?.title }); localStorage.setItem("rlpro_decisions", JSON.stringify(log.slice(-50))); } catch { /* storage unavailable */ }
-  renderReceipt(); renderPilot(); toast("Decision recorded");
+  renderReceipt(); renderPilot(); if (state.outcomeExample) { state.outcomeIn = {}; state.outcome = null; } renderOutcome(); toast("Decision recorded");
   $("#receipt").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 function renderReceipt() {
@@ -632,15 +632,20 @@ function renderOutcome() {
     <div id="oRes"></div>`;
   $$("#outcome [data-o]").forEach((inp) => inp.addEventListener("input", () => { state.outcomeIn[inp.dataset.o] = inp.value; state.outcomeExample = false; }));
   $("#oRun").onclick = () => runOutcome(false);
-  $("#oExample").onclick = () => {
-    const ivx = pilotOption(); if (!ivx) return;
-    const ev = evaluateIntervention(state.fi, ivx); const n = Math.max(ev.pilot?.n_per_arm || 600, 200); const b = (state.fi.baseline_rate?.value ?? 50) / 100;
-    const need = ev.status === "ok" ? ev.required_rate / 100 : b + 0.05;
-    const pT = Math.min(0.99, b + (need - b) * 1.25);
-    state.outcomeIn = { nT: n, xT: Math.round(n * pT), nC: n, xC: Math.round(n * b), cost: Math.round(pilotCost(ev, n) || 0) };
-    state.outcomeExample = true; renderOutcome(); runOutcome(false);
-  };
+  $("#oExample").onclick = () => { if (fillExample()) { renderOutcome(); runOutcome(false); } };
+  // Demo cases open with labeled example numbers so the full workflow is visible; real users start blank.
+  const empty = !Object.values(state.outcomeIn).some((v) => v !== "" && v !== null && v !== undefined);
+  if (empty && state.caseId && iv) { const ev = evaluateIntervention(state.fi, iv); if (ev.status === "ok" && fillExample()) { renderOutcome(); runOutcome(true); return; } }
   if (state.outcome) runOutcome(true);
+}
+function fillExample() {
+  const ivx = pilotOption(); if (!ivx) return false;
+  const ev = evaluateIntervention(state.fi, ivx); if (ev.status !== "ok") return false;
+  const n = Math.max(ev.pilot?.n_per_arm || 600, 200); const b = (state.fi.baseline_rate?.value ?? 50) / 100;
+  const need = ev.required_rate / 100;
+  const pT = Math.min(0.99, b + (need - b) * 1.25);
+  state.outcomeIn = { nT: n, xT: Math.round(n * pT), nC: n, xC: Math.round(n * b), cost: Math.round(pilotCost(ev, n) || 0) };
+  state.outcomeExample = true; return true;
 }
 function runOutcome(silent) {
   const iv = pilotOption(); if (!iv) return;
