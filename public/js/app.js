@@ -269,6 +269,7 @@ function renderMeters(evs, rec) {
   $("#meters").innerHTML = evs.map((e) => {
     let width = 0, cls = "mid", over = "", fig = "", label = "";
     if (e.status === "cannot_break_even") { width = 100; cls = "bad"; over = "never pays back"; fig = `<b>Never</b>breaks even`; }
+    else if (e.status === "missing_base") { fig = `<b>Input needed</b>base figures missing`; label = "Enter customers targeted, current rate, revenue and margin in section 03 to price this option."; }
     else if (e.status !== "ok") { fig = `<b>Input needed</b>cost not stated`; label = "Enter the missing cost below to price this option."; }
     else {
       const s = e.share_of_headroom;
