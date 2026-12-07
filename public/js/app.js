@@ -120,13 +120,14 @@ async function evaluate() {
   try {
     const ex = await api("/api/extract", { image: state.image && { mimeType: state.image.mimeType, data: state.image.data }, csv: state.csv?.text, situation, proposal });
     applyExtract(ex, { situation, proposal });
-    progress("econ"); renderEvidence(); renderEconomics();
+    progress("econ"); showPending(); renderEvidence(); renderEconomics();
     await new Promise((r) => setTimeout(r, 250));
     progress("kb");
     const an = await analyzeNow();
     progress("done");
     applyAnalysis(an);
   } catch (e) {
+    if (!state.analysis) { $("#results").classList.remove("on", "pending"); }
     const loaded = state.caseId && (await tryLoadSaved(state.caseId, e.message));
     if (!loaded) {
       $("#runError").innerHTML = `${esc(e.message)} <button class="btn sm" id="retryBtn" type="button" style="margin-left:8px">Try again</button>`;
@@ -148,12 +149,24 @@ async function analyzeNow() {
   return api("/api/analyze", { caseInfo: state.caseInfo, evidence: state.evidence, finance_inputs: state.fi, interventions: state.interventions });
 }
 
+function showPending() {
+  state.analysis = null;
+  const r = $("#results"); r.classList.add("on", "pending");
+  $("#verdictCard").classList.add("vwait");
+  $("#vstatus").className = "vstatus"; $("#vstatus").innerHTML = "<small>Management proposal</small>Weighing";
+  $("#vcase").textContent = state.caseInfo?.title || "Case";
+  $("#vh").textContent = "Figures extracted and priced. The AI is now weighing causes against the playbook.";
+  $("#vrec").innerHTML = "Recommendation pending"; $("#vreason").innerHTML = '<span class="shimmer"></span><span class="shimmer" style="width:70%"></span>'; $("#vadj").innerHTML = "";
+  show("#insufficient", false); show("#injection", false);
+  $("#stale").classList.remove("on");
+  $("#verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function applyAnalysis(an) {
   state.analysis = an;
   state.analyzedSig = sig();
-  $("#results").classList.add("on");
+  $("#results").classList.add("on"); $("#results").classList.remove("pending"); $("#verdictCard").classList.remove("vwait");
   renderAll();
-  $("#verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function reassess() {
@@ -240,6 +253,7 @@ function renderEconomics() {
       <td>${inputs}${costCell(iv, "fixed_cost", "Fixed cost", "$")}</td>${cells}</tr>`;
   }).join("");
   $("#ecoTable").innerHTML = head + rows;
+  renderMeters(evs, rec);
   const notes = [];
   const p = evs.find((e) => e.id === "P");
   if (p && p.status === "ok") notes.push(`Management's proposal pays ${fmt.money(p.leakage)} to customers who would have converted anyway, and needs ${fmt.int(p.break_even_rounded)} extra customers just to break even.`);
@@ -248,6 +262,28 @@ function renderEconomics() {
   $("#ecoNotes").innerHTML = notes.map((n) => `<p class="evq" style="margin:8px 0 0">${esc(n)}</p>`).join("");
   $$("#ecoTable input[data-cost]").forEach((inp) => inp.addEventListener("input", onCostEdit));
   return evs;
+}
+
+function renderMeters(evs, rec) {
+  const CAP = 66.6; // width at which the bar equals all customers lost
+  $("#meters").innerHTML = evs.map((e) => {
+    let width = 0, cls = "mid", over = "", fig = "", label = "";
+    if (e.status === "cannot_break_even") { width = 100; cls = "bad"; over = "never pays back"; fig = `<b>Never</b>breaks even`; }
+    else if (e.status !== "ok") { fig = `<b>Input needed</b>cost not stated`; label = "Enter the missing cost below to price this option."; }
+    else {
+      const s = e.share_of_headroom;
+      if (s != null) {
+        width = Math.min(100, s * CAP); cls = s > 1 ? "bad" : s > 0.6 ? "mid" : "good";
+        if (s > 1) over = s >= 1.95 ? `${s.toFixed(1)}x the lost base` : `${Math.round(s * 100)}% of lost base`;
+        label = `Needs ${fmt.int(e.break_even_rounded)} of ${fmt.int(e.headroom)} lost customers back (${fmt.ratio(s)})`;
+      } else { width = Math.min(100, (e.lift_vs_baseline || 0) * CAP); label = `Needs ${fmt.ratio(e.lift_vs_baseline)} more conversions than baseline`; cls = "mid"; }
+      if (e.required_rate > 100) { cls = "bad"; label += ", more than 100% conversion"; }
+      fig = `<b>${fmt.int(e.break_even_rounded)}</b>to break even · ${fmt.money(e.spend_at_risk)} at risk`;
+    }
+    return `<div class="mrow ${e.id === rec ? "rec" : ""}"><div class="nm"><small>${e.is_proposed ? "Management proposal" : e.id === rec ? "Recommended pilot" : "Alternative"}</small>${esc(e.name)}</div>
+      <div><div class="evq">${esc(label)}</div><div class="meter"><i class="${cls}" style="width:${width}%"></i><span class="cap"></span>${over ? `<span class="over">${esc(over)}</span>` : ""}</div></div>
+      <div class="fig">${fig}</div></div>`;
+  }).join("");
 }
 
 function renderEvidence() {
@@ -275,7 +311,7 @@ function kbTitle(id) { return state.playbook?.entries.find((e) => e.id === id)?.
 function renderHyps() {
   const hs = state.analysis.hypotheses;
   $("#hyps").innerHTML = hs.map((h) => `<div class="hyp"><div class="h"><span class="cause">${h.rank}. ${esc(h.cause)}</span><span class="conf conf-${esc(h.confidence)}">${esc(h.confidence)} confidence</span></div>
-    <p>${esc(h.reasoning)}</p><p class="wcm"><b>What would change this:</b> ${esc(h.would_change_my_mind)}</p>${citeChips(h)}</div>`).join("") || `<p class="evq">No hypotheses returned.</p>`;
+    <div class="cbar"><i style="width:${h.confidence === "High" ? 90 : h.confidence === "Medium" ? 58 : 26}%"></i></div><p>${esc(h.reasoning)}</p><p class="wcm"><b>What would change this:</b> ${esc(h.would_change_my_mind)}</p>${citeChips(h)}</div>`).join("") || `<p class="evq">No hypotheses returned.</p>`;
   $$("#hyps [data-goto]").forEach((b) => b.onclick = () => { const r = document.getElementById(b.dataset.goto); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.style.outline = "2px solid var(--cyan)"; setTimeout(() => r.style.outline = "", 1600); } });
   $$("#hyps [data-kb]").forEach((b) => b.onclick = () => openKb(b.dataset.kb));
 }
@@ -389,7 +425,7 @@ function openKb(id) { $("#kbDrawer").classList.add("on"); const el = document.ge
 
 function resetResults() {
   state.extract = null; state.analysis = null; state.analyzedSig = null; state.saved = false; state.rating = 0;
-  $("#results").classList.remove("on"); show("#runError", false); show("#savedNote", false); show("#inputError", false);
+  $("#results").classList.remove("on", "pending"); show("#runError", false); show("#savedNote", false); show("#inputError", false);
   renderStars();
 }
 

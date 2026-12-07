@@ -6,6 +6,7 @@
 <title>RetentionLens Pro | Decide before you discount</title>
 <meta name="description" content="RetentionLens Pro checks whether a customer retention intervention is worth funding: evidence, cited playbook causes, break-even economics and a pilot you can run.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322d3ee'/%3E%3Ccircle cx='15' cy='15' r='7' fill='none' stroke='%2304111d' stroke-width='3'/%3E%3Cpath d='M20 20l6 6' stroke='%2304111d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -22,9 +23,17 @@
 
 <main class="container">
   <section class="hero">
-    <div class="eyebrow">Retention spend approval</div>
-    <h1>Find out whether a retention fix is worth the money before you fund it.</h1>
-    <p class="lead">Load the evidence and the action management wants to take. RetentionLens Pro reads the numbers, tests the belief against a cited playbook, compares the economics of alternatives, and gives you a verdict with a pilot you can run.</p>
+    <div>
+      <div class="eyebrow">Retention spend approval</div>
+      <h1>Know if a retention fix <span class="grad">pays back</span> before you fund it.</h1>
+      <p class="lead">Load the evidence and the action management wants to take. RetentionLens Pro reads the numbers, tests the belief against a cited playbook, prices every option, and returns a verdict with a pilot you can run.</p>
+    </div>
+    <div class="preview float" aria-hidden="true">
+      <div class="pv-h"><span>Example decision</span><span>Meal kit subscription</span></div>
+      <div class="pv-row"><div class="t">20% off for 6,000 subscribers <span class="pill r">Reject</span></div><div class="pv-sub">Pays $204,480 to subscribers who would stay anyway</div><div class="meter"><i class="bad" style="width:100%"></i><span class="cap"></span><span class="over">8x the lost base</span></div></div>
+      <div class="pv-row"><div class="t">Revert the Southwest carrier <span class="pill g">Pilot</span></div><div class="pv-sub">Needs 428 of 900 lost subscribers back</div><div class="meter"><i class="good" style="width:31.6%"></i><span class="cap"></span></div></div>
+      <div class="pv-row" style="display:flex;justify-content:space-between;align-items:center"><span class="pv-sub" style="margin:0">Cause: late deliveries after a carrier switch</span><span class="pill a">KB-03</span></div>
+    </div>
     <div class="steps">
       <div class="step"><b>1</b><div><strong>Load evidence</strong>A dashboard screenshot, a customer ticket, a CSV export, or a written description.</div></div>
       <div class="step"><b>2</b><div><strong>State the proposal</strong>What management believes and what it wants to spend, for example a 20% discount.</div></div>
@@ -69,10 +78,12 @@
 
   <section class="card progress" id="progress" aria-live="polite">
     <h2><span class="sec-num">..</span> Working on it <span class="privacy" id="elapsed"></span></h2>
+    <div class="pipe">
     <div class="pstep" data-p="read"><span class="dot"></span>Reading the evidence and extracting figures</div>
     <div class="pstep" data-p="econ"><span class="dot"></span>Computing break-even economics for each option</div>
     <div class="pstep" data-p="kb"><span class="dot"></span>Retrieving matching playbook entries</div>
     <div class="pstep" data-p="judge"><span class="dot"></span>Weighing hypotheses and the case against the proposal</div>
+    </div>
   </section>
 
   <div id="runError" class="alert err hidden" role="alert"></div>
@@ -101,7 +112,9 @@
     <section class="card" aria-labelledby="ecoTitle">
       <h2 id="ecoTitle"><span class="sec-num">02</span> Intervention economics</h2>
       <p class="hint">Calculated by code, not by the AI. Edit any cost and every figure updates instantly. Leakage is what you pay customers who would have stayed or bought anyway.</p>
-      <div class="tablewrap"><table class="t" id="ecoTable"></table></div>
+      <div class="meters" id="meters"></div>
+      <details open style="margin-top:16px"><summary class="evq" style="cursor:pointer">Edit costs and see the full calculation</summary>
+      <div class="tablewrap" style="margin-top:10px"><table class="t" id="ecoTable"></table></div></details>
       <div id="ecoNotes"></div>
     </section>
 
@@ -121,13 +134,13 @@
       <div id="extractWarn"></div>
     </section>
 
-    <section class="card" id="hypCard" aria-labelledby="hypTitle">
+    <section class="card needs-analysis" id="hypCard" aria-labelledby="hypTitle">
       <h2 id="hypTitle"><span class="sec-num">04</span> Ranked hypotheses</h2>
       <p class="hint">Causes are hypotheses, not proof. Each cites the evidence and the playbook entry it rests on. The pilot is the test.</p>
       <div id="hyps"></div>
     </section>
 
-    <div class="grid2">
+    <div class="grid2 needs-analysis">
       <section class="card" id="againstCard" aria-labelledby="agTitle">
         <h2 id="agTitle"><span class="sec-num">05</span> Case against the proposal</h2>
         <ul class="clean" id="against"></ul>
@@ -138,18 +151,18 @@
       </section>
     </div>
 
-    <section class="card" id="pilotCard" aria-labelledby="piTitle">
+    <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
       <h2 id="piTitle"><span class="sec-num">07</span> Pilot plan</h2>
       <div class="pilot" id="pilot"></div>
     </section>
 
-    <section class="card" aria-labelledby="kbTitle">
+    <section class="card needs-analysis" aria-labelledby="kbTitle">
       <h2 id="kbTitle"><span class="sec-num">08</span> Playbook retrieval</h2>
       <p class="hint" id="kbHint"></p>
       <div id="kbList"></div>
     </section>
 
-    <section class="card" aria-labelledby="exTitle">
+    <section class="card needs-analysis" aria-labelledby="exTitle">
       <h2 id="exTitle"><span class="sec-num">09</span> Share the decision</h2>
       <p class="hint" id="sumText"></p>
       <div class="row">
@@ -158,7 +171,7 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="fbTitle">
+    <section class="card needs-analysis" aria-labelledby="fbTitle">
       <h2 id="fbTitle"><span class="sec-num">10</span> Pilot feedback</h2>
       <p class="hint">How useful was this analysis for a real decision? Your rating and comment stay in this browser; copy them to send to the product team.</p>
       <div class="row">
@@ -172,7 +185,7 @@
       </div>
     </section>
 
-    <div class="meta" id="meta"></div>
+    <div class="meta needs-analysis" id="meta"></div>
   </section>
 </main>
 
