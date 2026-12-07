@@ -4,6 +4,7 @@ import { EXTRACT_SCHEMA } from "../lib/schemas.js";
 import { guard, failure, clean } from "../lib/guard.js";
 import { mockExtract } from "../lib/mock.js";
 import { keyOf, getCached, setCached } from "../lib/cache.js";
+import { normalizeIntervention } from "../lib/normalize.js";
 
 const SYSTEM = `You are the evidence extraction stage of RetentionLens Pro, a decision tool that checks whether a proposed customer retention intervention is worth funding.
 
@@ -54,6 +55,7 @@ export default async function handler(req, res) {
     data.alternatives = data.alternatives.slice(0, 2).map((a, i) => ({ ...a, id: `A${i + 1}`, is_proposed: false }));
     // Integrity guard: a cost the model itself describes as illustrative can never count as stated.
     for (const iv of [data.proposed_intervention, ...data.alternatives]) {
+      normalizeIntervention(iv);
       for (const f of ["discount_pct", "per_conversion_cost", "fixed_cost"]) {
         const c = iv[f];
         if (c && c.status === "stated" && /illustrative/i.test(c.basis || "") && !/not applicable/i.test(c.basis || "")) c.status = "illustrative";
