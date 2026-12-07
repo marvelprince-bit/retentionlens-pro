@@ -41,7 +41,7 @@ export default async function handler(req, res) {
   if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
 
   try {
-    const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: EXTRACT_SCHEMA, deadline: started + 55000, temperature: 0.1 });
+    const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: EXTRACT_SCHEMA, deadline: started + 56000, temperature: 0.1, hedgeMs: 16000 });
     const seen = new Set();
     data.evidence = data.evidence.filter((e) => e.id && !seen.has(e.id) && seen.add(e.id)).slice(0, 40);
     data.proposed_intervention.id = "P";

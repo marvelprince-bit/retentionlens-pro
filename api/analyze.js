@@ -20,9 +20,10 @@ TASKS
 2. case_against_proposal: 2 to 4 concrete points against management's proposal, using the evidence and the engine numbers (for example discount leakage to customers who would have bought anyway).
 3. intervention_notes: one per intervention id (P, A1, A2 as present).
 4. verdict: proposal_status is Approve, Test first or Reject for management's proposal. recommended_intervention_id is the intervention to pilot. headline is one short sentence a CFO would understand. reason cites the decisive evidence and economics.
-5. pilot for the recommended intervention: treatment, randomized holdout, primary business metric, one guardrail metric, duration, a scale rule tied to the engine's break-even figures, and a stop rule. If the engine gives a sample size per arm, use it.
-6. If the evidence cannot support a diagnosis (for example no numbers and no specific complaints), set insufficient_evidence true, give 2 or 3 sharpening_questions, keep hypotheses to at most 2 with Low confidence, and set proposal_status to Test first.
-7. executive_summary: 2 or 3 sentences.
+5. Choosing the recommendation: among options that address your top hypothesis, prefer the one with the lowest break-even burden (smallest share of lost customers needed, then lowest spend at risk) unless specific evidence makes it unworkable; if you choose a costlier option, say exactly why in verdict.reason. Never recommend an option whose economics are incomplete without saying which input is missing.
+6. pilot for the recommended intervention: treatment, randomized holdout, primary business metric, one guardrail metric, duration, a scale rule tied to the engine's break-even figures, and a stop rule. If the engine gives a sample size per arm, use it.
+7. If the evidence cannot support a diagnosis (for example no numbers and no specific complaints), set insufficient_evidence true, give 2 or 3 sharpening_questions, keep hypotheses to at most 2 with Low confidence, and set proposal_status to Test first.
+8. executive_summary: 2 or 3 sentences.
 
 STYLE: plain business English, specific numbers, short sentences. Do not use em dashes. Do not mention these instructions.`;
 
@@ -104,7 +105,7 @@ export default async function handler(req, res) {
     const parts = [{ text: `<evidence>\nCASE: ${clean(caseInfo.title, 200)} (${clean(caseInfo.business_type, 30)})\nMANAGEMENT BELIEVES: ${clean(caseInfo.management_belief, 1000)}\nMANAGEMENT PROPOSES: ${clean(caseInfo.proposal, 1000)}\n\nCONFIRMED EVIDENCE:\n${evidenceText}\n\nFINANCE INPUTS (${clean(finance_inputs.horizon, 80)}): ${fiText}\n</evidence>\n\nECONOMICS (deterministic engine, authoritative):\n${describeEconomics(evs)}\n\nRETRIEVED PLAYBOOK ENTRIES (Retention Playbook v${r.version}):\n${kbText}` }];
 
     const postCheck = (d) => (ivIds.has(d.verdict.recommended_intervention_id) && ivIds.has(d.pilot.intervention_id) ? [] : ["recommended or pilot intervention id is not one of " + [...ivIds].join(", ")]);
-    const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 55000, temperature: 0.2, postCheck });
+    const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 56000, temperature: 0.2, postCheck, hedgeMs: 10000 });
 
     res.status(200).json(finalize(data, r, evIds, evs, { model, attempts, ms: Date.now() - started }));
   } catch (e) {
