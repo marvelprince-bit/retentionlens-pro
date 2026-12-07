@@ -15,7 +15,7 @@ with sync_playwright() as p:
     print('notes:', pg.inner_text('#ecoNotes'))
     pg.screenshot(path='tests/s1_results.png', full_page=True)
     # edit discount to 10
-    inp=pg.locator('#ecoTable input[data-iv=P][data-cost=discount_pct]'); inp.fill('10')
+    pg.evaluate("document.querySelector('#ecoCard details').open=true"); inp=pg.locator('#ecoTable input[data-iv=P][data-cost=discount_pct]'); inp.fill('10')
     print('stale on:', pg.is_visible('#stale'))
     print('P row after edit:', pg.inner_text('#ecoTable tr:nth-child(2)')[:400])
     # missing cost on A2

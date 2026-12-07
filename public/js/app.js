@@ -1,4 +1,5 @@
-import { evaluateAll, fmt, KINDS, economicGate } from "./finance.js";
+import { evaluateAll, fmt, KINDS, economicGate, sensitivity, waterfall } from "./finance.js";
+import { sensitivityChart, waterfallChart } from "./charts.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -206,7 +207,8 @@ function renderVerdict() {
   const a = state.analysis, v = a.verdict;
   const cls = v.proposal_status === "Approve" ? "s-approve" : v.proposal_status === "Reject" ? "s-reject" : "s-test";
   $("#vstatus").className = `vstatus ${cls}`;
-  $("#vstatus").innerHTML = `<small>Management proposal</small>${esc(v.proposal_status)}`;
+  const icon = v.proposal_status === "Approve" ? "✓" : v.proposal_status === "Reject" ? "✕" : "!";
+  $("#vstatus").innerHTML = `<small>Management proposal</small><span class="vicon" aria-hidden="true">${icon}</span>${esc(v.proposal_status)}`;
   $("#vcase").textContent = state.caseInfo?.title || "Case";
   $("#vh").textContent = v.headline;
   $("#vrec").innerHTML = `Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b>`;
@@ -260,6 +262,7 @@ function renderEconomics() {
   }).join("");
   $("#ecoTable").innerHTML = head + rows;
   renderMeters(evs, rec);
+  renderCharts(evs);
   const notes = [];
   const p = evs.find((e) => e.id === "P");
   if (p && p.status === "cannot_break_even") notes.push(`The proposal costs more per customer than the margin each customer brings; it loses money at any volume.`);
@@ -267,6 +270,15 @@ function renderEconomics() {
   $("#ecoNotes").innerHTML = notes.map((n) => `<p class="evq" style="margin:8px 0 0">${esc(n)}</p>`).join("");
   $$("#ecoTable input[data-cost]").forEach((inp) => inp.addEventListener("input", onCostEdit));
   return evs;
+}
+
+function renderCharts(evs) {
+  const P = state.interventions.find((i) => i.id === "P");
+  const s = P ? sensitivity(state.fi, P, 30) : null;
+  const w = waterfall(evs.find((e) => e.id === "P"));
+  show("#sensCard", !!s); show("#wfCard", !!w); show("#chartsRow", !!(s || w));
+  if (s) sensitivityChart($("#sensChart"), s);
+  if (w) { $("#wfSub").textContent = P.name; waterfallChart($("#wfChart"), w, P.name); }
 }
 
 function renderMeters(evs, rec) {
@@ -390,9 +402,22 @@ function renderAgainst() {
 function renderPilot() {
   const p = state.analysis.pilot;
   const ev = evaluateAll(state.fi, state.interventions).find((e) => e.id === p.intervention_id);
-  const size = ev?.pilot ? `${fmt.int(ev.pilot.n_per_arm)} per group` : "sample size needs complete inputs";
-  const items = [["Treatment", p.treatment], ["Holdout", p.holdout], ["Metrics", `${p.primary_metric}; guardrail: ${p.guardrail_metric}`], ["Duration and sample", `${p.duration_days} days · ${size}`], ["Scale if", p.scale_rule], ["Stop if", p.stop_rule]];
-  $("#pilot").innerHTML = items.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join("");
+  const n = ev?.pilot?.n_per_arm;
+  const base = ev?.pilot ? ev.pilot.p_control * 100 : state.fi.baseline_rate?.value;
+  const target = ev?.pilot ? ev.pilot.p_treatment * 100 : null;
+  const scale = target ? Math.max(target, base || 0) * 1.06 : 100;
+  const bar = (v, cls) => `<div class="pbar"><i class="${cls}" style="width:${Math.max(2, Math.min(100, (v / scale) * 100))}%"></i></div>`;
+  $("#pilotViz").innerHTML = `<div class="pviz">
+    <div class="parm"><div class="ptag">Holdout group</div><div class="pn">${n ? fmt.int(n) : "n/a"}<span>customers</span></div>
+      <div class="prow"><span>Expected rate, no action</span><b>${base != null ? fmt.pct(Number(base)) : "n/a"}</b></div>${base != null ? bar(Number(base), "hold") : ""}
+      <p>${esc(p.holdout)}</p></div>
+    <div class="pvs">vs</div>
+    <div class="parm treat"><div class="ptag">Treatment group</div><div class="pn">${n ? fmt.int(n) : "n/a"}<span>customers</span></div>
+      <div class="prow"><span>Rate needed to break even</span><b>${target != null ? fmt.pct(target) : "n/a"}</b></div>${target != null ? bar(target, "treat") : ""}
+      <p>${esc(p.treatment)}</p></div>
+  </div>
+  <div class="ptime"><span><b>${p.duration_days} days</b> · ${esc(ivName(p.intervention_id))}</span><span>Primary: ${esc(p.primary_metric)}</span><span>Guardrail: ${esc(p.guardrail_metric)}</span>${n ? `<span>${fmt.int(n)} per group detects the break-even lift at 80% power</span>` : `<span>Group size needs complete inputs</span>`}</div>`;
+  $("#pilot").innerHTML = [["Scale if", p.scale_rule, "ok"], ["Stop if", p.stop_rule, "bad"]].map(([k, v, c]) => `<div class="prule ${c}"><b>${k === "Scale if" ? "✓" : "✕"} ${esc(k)}</b>${esc(v)}</div>`).join("");
 }
 
 function renderKb() {
@@ -571,6 +596,7 @@ function wire() {
   $("#csvInput").onchange = async () => { const f = $("#csvInput").files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) return inputError("CSV is over 5 MB. Export a summary or the relevant rows."); setCsv(f.name, await f.text()); $("#csvInput").value = ""; };
   $("#rmCsv").onclick = clearCsv;
   $("#evaluate").onclick = evaluate;
+  $("#presentBtn").onclick = () => { const on = document.body.classList.toggle("present"); $("#presentBtn").setAttribute("aria-pressed", on); $("#presentBtn").textContent = on ? "Exit presentation view" : "Presentation view"; if (on && $("#results").classList.contains("on")) $("#verdictCard").scrollIntoView({ block: "start" }); };
   $("#reassess").onclick = reassess;
   $("#newCase").onclick = () => { resetResults(); clearImage(); clearCsv(); $("#situation").value = ""; $("#proposal").value = ""; state.caseId = null; $$("#samples .chip").forEach((c) => c.classList.remove("active")); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#situation").addEventListener("input", () => { state.caseId = state.caseId && SAMPLES.find((s) => s.id === state.caseId)?.situation === $("#situation").value ? state.caseId : null; });

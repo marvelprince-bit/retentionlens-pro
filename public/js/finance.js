@@ -123,3 +123,27 @@ export const fmt = {
   pct: (v, d = 1) => (v === null || v === undefined || !isFinite(v) ? "n/a" : v.toFixed(d) + "%"),
   ratio: (v) => (v === null || v === undefined || !isFinite(v) ? "n/a" : (v * 100).toFixed(1) + "%")
 };
+
+// Break-even at each discount level, computed by the same engine (no interpolation).
+export function sensitivity(fi, iv, maxPct = 30) {
+  if (iv.kind !== "discount_pct") return null;
+  const hi = Math.max(maxPct, Math.ceil((Number(iv.discount_pct?.value) || 0) * 1.5));
+  const points = [];
+  let ref = null, maxPayback = null;
+  for (let x = 0; x <= hi; x++) {
+    const ev = evaluateIntervention(fi, { ...iv, discount_pct: { value: x, status: "stated" } });
+    if (ev.status === "missing_base" || ev.status === "missing_cost") return null;
+    if (ref === null) ref = ev.headroom ?? null;
+    const ok = ev.status === "ok";
+    points.push({ x, y: ok ? ev.break_even_rounded : null, never: ev.status === "cannot_break_even", rate: ok ? ev.required_rate : null });
+    if (ok && ev.required_rate <= 100 && (ev.headroom === undefined || ev.break_even <= ev.headroom)) maxPayback = x;
+  }
+  return { points, headroom: ref, current: Number(iv.discount_pct?.value), maxPayback };
+}
+
+// What the option costs against the most margin it could ever recover (every lost customer returning).
+export function waterfall(ev) {
+  if (!ev || (ev.status !== "ok" && ev.status !== "cannot_break_even") || ev.headroom === undefined) return null;
+  const recoverable = ev.headroom * Math.max(ev.unit_margin_after, 0);
+  return { leakage: ev.leakage, fixed: ev.fixed_cost, exposure: ev.spend_at_risk, recoverable, gap: recoverable - ev.spend_at_risk, headroom: ev.headroom };
+}

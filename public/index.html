@@ -16,6 +16,7 @@
     <nav class="links">
       <button class="btn ghost sm" data-open="howDrawer">Methodology</button>
       <button class="btn ghost sm" data-open="kbDrawer">Knowledge base</button>
+      <button class="btn sm ghost" id="presentBtn" type="button" aria-pressed="false">Presentation view</button>
       <button class="btn sm" id="newCase">New evaluation</button>
     </nav>
   </div>
@@ -32,7 +33,7 @@
       <div class="pv-h"><span>Example decision</span><span>Meal kit subscription</span></div>
       <div class="pv-row"><div class="t">20% off for 6,000 subscribers <span class="pill r">Reject</span></div><div class="pv-sub">Pays $204,480 to subscribers who would stay anyway</div><div class="meter"><i class="bad" style="width:100%"></i><span class="cap"></span><span class="over">8x the lost base</span></div></div>
       <div class="pv-row"><div class="t">Revert the Southwest carrier <span class="pill g">Pilot</span></div><div class="pv-sub">Needs 428 of 900 lost subscribers back</div><div class="meter"><i class="good" style="width:31.6%"></i><span class="cap"></span></div></div>
-      <div class="pv-row" style="display:flex;justify-content:space-between;align-items:center"><span class="pv-sub" style="margin:0">Cause: late deliveries after a carrier switch</span><span class="pill a">KB-03</span></div>
+      <div class="pv-row" style="display:flex;justify-content:space-between;align-items:center"><span class="pv-sub" style="margin:0">Cause: late deliveries after a carrier switch</span><span class="pill k">KB-03</span></div>
     </div>
     <div class="steps">
       <div class="step"><b>1</b><div><strong>Submit evidence</strong>Dashboard exports, cohort charts, customer tickets or CSV extracts.</div></div>
@@ -95,7 +96,7 @@
       <a href="#ecoCard" data-sec="ecoCard">Economics</a>
       <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Drivers</a>
       <a href="#pilotCard" data-sec="pilotCard" class="needs-analysis">Pilot</a>
-      <a href="#kbCard" data-sec="kbCard" class="needs-analysis">Details</a>
+      <a href="#evCard" data-sec="evCard">Details</a>
     </nav>
     <div class="stale" id="stale">
       <span><b>Inputs changed after this evaluation.</b> Economics are current. Verdict, drivers and pilot reflect the prior inputs.</span>
@@ -133,7 +134,12 @@
         <span class="tip" tabindex="0" data-tip="A random group that does not get the intervention, so the pilot measures the real effect, not what would have happened anyway.">Holdout</span>
       </div>
       <div class="whatif" id="whatif"></div>
+      <div class="subh">Option comparison <span>customers each option must win back to pay for itself</span></div>
       <div class="meters" id="meters"></div>
+      <div class="charts2" id="chartsRow">
+        <figure class="chartcard" id="sensCard"><figcaption>Break-even by discount level <span>Proposal, computed at every whole percent</span></figcaption><div id="sensChart" class="chost"></div></figure>
+        <figure class="chartcard" id="wfCard"><figcaption>Exposure against recoverable margin <span id="wfSub">Proposal</span></figcaption><div id="wfChart" class="chost"></div></figure>
+      </div>
       <details class="more" style="margin-top:14px"><summary>Show calculation detail and edit costs</summary>
       <div class="tablewrap" style="margin-top:10px"><table class="t" id="ecoTable"></table></div></details>
       <div id="ecoNotes"></div>
@@ -150,13 +156,8 @@
 
     <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
       <h2 id="piTitle"><span class="sec-num">04</span> Pilot design</h2>
+      <div id="pilotViz"></div>
       <div class="pilot" id="pilot"></div>
-    </section>
-
-    <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
-      <details class="more"><summary><span class="sec-num">06</span> Knowledge base retrieval</summary>
-      <p class="hint" id="kbHint" style="margin-top:10px"></p>
-      <div id="kbList"></div></details>
     </section>
 
     <section class="card" id="evCard" aria-labelledby="evTitle">
@@ -175,6 +176,13 @@
       <div id="extractWarn"></div>
       </details>
     </section>
+
+    <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
+      <details class="more"><summary><span class="sec-num">06</span> Knowledge base retrieval</summary>
+      <p class="hint" id="kbHint" style="margin-top:10px"></p>
+      <div id="kbList"></div></details>
+    </section>
+
 
 
     <section class="card needs-analysis" aria-labelledby="fbTitle">
