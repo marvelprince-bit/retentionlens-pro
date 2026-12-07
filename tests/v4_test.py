@@ -15,7 +15,7 @@ with sync_playwright() as p:
     check("landing: stages 2-4 locked before evaluation", pg.locator('.stepper a.off').count()==3)
     pg.click('#evaluate'); pg.wait_for_timeout(200)
     check("validation: empty input blocked", pg.is_visible('#inputError'))
-    pg.click('#demoBtn'); pg.wait_for_selector('#results.on',timeout=60000); pg.wait_for_timeout(900)
+    pg.click('#demoBtn'); pg.wait_for_timeout(1500); check("try demo loads but does not run", not pg.is_visible('#results.on') and pg.input_value('#proposal')!=''); pg.click('#evaluate'); pg.wait_for_selector('#results.on',timeout=60000); pg.wait_for_timeout(900)
     txt=lambda s: pg.inner_text(s)
     check("evaluate: proposal verdict Reject", 'Reject' in txt('#verdict'))
     check("evaluate: 5 KPI tiles", pg.locator('#kpis .kpi').count()==5)
@@ -104,6 +104,8 @@ with sync_playwright() as p:
     check("outcome JSON linked to latest decision", O['linked_decision_id'] and O['linked_decision_id']!=J['decision_id'] and O['outcome']['verdict']=='Scale' and not O['example_numbers'])
     pg.click('#oExample'); pg.wait_for_timeout(150)
     check("example numbers clearly labeled", 'not real results' in txt('#oRes'))
+    pg.click('#oRun'); pg.wait_for_timeout(150)
+    check("example validated on click, still labeled", 'not real results' in txt('#oRes') and 'Scale' in txt('#oRes'))
     with pg.expect_download(timeout=40000) as d: pg.click('#dlPdf')
     d.value.save_as('/tmp/v4_brief2.pdf')
     # drawers
@@ -121,7 +123,7 @@ with sync_playwright() as p:
     check("reset all assumptions", '$1,590' in txt('#cp-A1'))
     # mobile
     m=b.new_context(viewport={'width':390,'height':844}).new_page()
-    m.goto('http://localhost:3000/'); m.wait_for_selector('.chip'); m.click('#demoBtn'); m.wait_for_selector('#results.on',timeout=60000); m.wait_for_timeout(800)
+    m.goto('http://localhost:3000/'); m.wait_for_selector('.chip'); m.click('#demoBtn'); m.wait_for_timeout(1500); m.click('#evaluate'); m.wait_for_selector('#results.on',timeout=60000); m.wait_for_timeout(800)
     sw=m.evaluate("document.documentElement.scrollWidth")
     check("mobile: no horizontal overflow", sw<=392, sw)
     m.evaluate("document.querySelector('#s-decide').scrollIntoView()"); m.wait_for_timeout(300); m.screenshot(path='/tmp/v4_mobile.png')

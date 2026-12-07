@@ -632,11 +632,12 @@ function renderOutcome() {
     <div id="oRes"></div>`;
   $$("#outcome [data-o]").forEach((inp) => inp.addEventListener("input", () => { state.outcomeIn[inp.dataset.o] = inp.value; state.outcomeExample = false; }));
   $("#oRun").onclick = () => runOutcome(false);
-  $("#oExample").onclick = () => { if (fillExample()) { renderOutcome(); runOutcome(false); } };
+  $("#oExample").onclick = () => { if (fillExample()) { state.outcome = null; renderOutcome(); } };
   // Demo cases open with labeled example numbers so the full workflow is visible; real users start blank.
   const empty = !Object.values(state.outcomeIn).some((v) => v !== "" && v !== null && v !== undefined);
-  if (empty && state.caseId && iv) { const ev = evaluateIntervention(state.fi, iv); if (ev.status === "ok" && fillExample()) { renderOutcome(); runOutcome(true); return; } }
+  if (empty && state.caseId && iv) { const ev = evaluateIntervention(state.fi, iv); if (ev.status === "ok" && fillExample()) { renderOutcome(); return; } }
   if (state.outcome) runOutcome(true);
+  else if (state.outcomeExample) $("#oRes").innerHTML = `<p class="muted sm" style="margin-top:10px">Example numbers filled in for this demo, not real results. Click Validate to check them.</p>`;
 }
 function fillExample() {
   const ivx = pilotOption(); if (!ivx) return false;
@@ -887,7 +888,7 @@ function wire() {
   $("#evaluate").onclick = evaluate;
   $("#reassess").onclick = reassess;
   $("#startBtn").onclick = () => { $("#s-input").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#situation").focus({ preventScroll: true }), 500); };
-  $("#demoBtn").onclick = async () => { $("#s-input").scrollIntoView({ behavior: "smooth" }); await useSample("freshcrate"); evaluate(); };
+  $("#demoBtn").onclick = async () => { $("#s-input").scrollIntoView({ behavior: "smooth" }); await useSample("freshcrate"); $("#evaluate").focus({ preventScroll: true }); toast("Demo loaded. Click Evaluate to run it."); };
   $("#home").onclick = (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#selElig").onclick = selectEligible;
   $("#selClear").onclick = () => { state.selected = new Set(); state.ack = false; renderTable(); updateAuthOut(); };
