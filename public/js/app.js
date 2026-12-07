@@ -260,11 +260,19 @@ function renderWorkspace() {
     return `<article class="wcard ${sel ? "sel" : ""} ${iv.id === recId ? "airec" : ""}">
       <header><span class="wrank">${classes ? i + 1 : ""}</span><div class="wname"><small>${iv.is_baseline ? "Baseline" : iv.is_proposed ? "Management proposal" : "Alternative"}${iv.id === recId ? " · AI recommended" : ""}</small>${esc(iv.name)}</div>${classes ? stBadge(cls.state) : `<span class="st st-ab">Pending</span>`}</header>
       ${meter}${money}${recCtl}${evid}
-      ${state.analysis ? `<label class="wsel"><input type="checkbox" data-sel="${esc(iv.id)}" ${sel ? "checked" : ""}> Select for decision</label>` : ""}
+      ${state.analysis ? `<div class="wact"><span class="evq">Your decision</span><div class="wbtns">${(iv.is_baseline ? ["Approve", "Reject"] : ["Approve", "Approve pilot", "Revise", "Reject"]).map((d) => `<button type="button" class="qd ${sel && state.choice === d ? "on" : ""} q-${ST_CLASS[d]}" data-qd="${esc(d)}" data-qid="${esc(iv.id)}">${ST_ICON[d]} ${esc(iv.is_baseline && d === "Approve" ? "Choose no action" : d)}</button>`).join("")}</div>
+        <label class="wsel"><input type="checkbox" data-sel="${esc(iv.id)}" ${sel ? "checked" : ""}> Include in a combined decision</label></div>` : ""}
     </article>`;
   }).join("");
   $$("#ws [data-rec]").forEach((inp) => inp.addEventListener("input", () => { const v = parseNum(inp.value); if (v === null) delete state.assump.recovery[inp.dataset.rec]; else state.assump.recovery[inp.dataset.rec] = Math.min(100, Math.max(0, v)); renderWorkspaceKeepFocus(inp); }));
   $$("#ws [data-recq]").forEach((b) => b.onclick = () => { state.assump.recovery[b.dataset.recq] = Number(b.dataset.v); renderWorkspace(); renderDiff(); renderStudio(); });
+  $$("#ws [data-qd]").forEach((b) => b.onclick = () => {
+    state.selected = new Set([b.dataset.qid]); state.choice = b.dataset.qd; state.ack = false;
+    renderWorkspace(); renderStudio();
+    $("#studioCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => { const w = $("#stWho"); if (w && !w.value) w.focus({ preventScroll: true }); else $("#stWhy").focus({ preventScroll: true }); }, 450);
+    toast(`${b.dataset.qd === "Approve" && b.dataset.qid === "N" ? "No action" : b.dataset.qd} selected for ${ivName(b.dataset.qid)}. Complete the sign-off below.`);
+  });
   $$("#ws [data-sel]").forEach((cb) => cb.onchange = () => { if (cb.checked) state.selected.add(cb.dataset.sel); else state.selected.delete(cb.dataset.sel); renderWorkspace(); renderStudio(); });
   $$("#ws [data-ev]").forEach((b) => b.onclick = () => { const d = $("#evDetails"); if (d) d.open = true; const r = document.getElementById(`ev-${b.dataset.ev}`); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.classList.add("hl"); setTimeout(() => r.classList.remove("hl"), 1800); } });
 }
