@@ -208,13 +208,15 @@ function classesNow() {
   return out;
 }
 function ivName(id) { return allOptions().find((x) => x.id === id)?.name || id; }
+// The option the system can stand behind: never one the rules reject or cannot judge.
 function recommendedId() {
   const id = state.analysis?.verdict?.recommended_intervention_id;
   const cl = classesNow();
   if (id && allOptions().some((iv) => iv.id === id) && !["Reject", "Abstain"].includes(cl[id]?.state)) return id;
   const top = rank(allOptions().map((iv) => ({ iv, cls: cl[iv.id] }))).find((x) => !x.iv.is_baseline && !["Reject", "Abstain"].includes(x.cls.state));
-  return top ? top.iv.id : (id || null);
+  return top ? top.iv.id : null;
 }
+function leadId() { const id = state.analysis?.verdict?.recommended_intervention_id; return id && state.interventions.some((x) => x.id === id) ? id : null; }
 function econ(iv) {
   if (iv.is_baseline) return { ev: null, cost: 0, net: 0, roi: null, sc: null };
   const ev = evaluateIntervention(state.fi, iv);
@@ -257,7 +259,7 @@ function renderVerdict() {
   const constrained = cl.P?.constrained ? `<p class="muted sm">AI proposed ${esc(LABEL[cl.P.ai] || cl.P.ai)}. ${esc(cl.P.ceiling?.reason || "")}</p>` : "";
   $("#verdict").innerHTML = `<div class="vbadge ${TONE[st] || "n"}"><small>Proposal</small><b><span aria-hidden="true">${ICON[st]}</span>${esc(LABEL[st])}</b></div>
     <div class="vtext"><h3>${esc(shorten(v.headline, 130))}</h3>
-    <p>${rid && rid !== "P" ? `Recommended instead: <b>${esc(ivName(rid))}</b> ${pill(cl[rid]?.state)}` : rid === "P" ? `Recommended: <b>${esc(ivName(rid))}</b>` : "No option can be recommended on this evidence."}</p>${constrained}</div>`;
+    <p>${rid && rid !== "P" ? `Recommended instead: <b>${esc(ivName(rid))}</b> ${pill(cl[rid]?.state)}` : rid === "P" ? `Recommended: <b>${esc(ivName(rid))}</b>` : `No option can be funded on this evidence yet.${leadId() && leadId() !== "P" ? ` Worth investigating: <b>${esc(ivName(leadId()))}</b>.` : ""}`}</p>${constrained}</div>`;
 }
 
 function renderKpis() {
@@ -267,7 +269,7 @@ function renderKpis() {
   const ev = e?.ev;
   const be = !ev ? "n/a" : ev.status === "ok" ? fmt.int(ev.break_even_rounded) : ev.status === "cannot_break_even" ? "Never" : "Input needed";
   const tiles = [
-    ["Recommended action", iv ? `${esc(LABEL[cl[rid].state])}: ${esc(shorten(iv.name, 34))}` : "None", iv ? "AI view, capped by rules" : "", "t"],
+    ["Recommended action", iv ? `${esc(LABEL[cl[rid].state])}: ${esc(shorten(iv.name, 34))}` : "Gather evidence", iv ? "AI view, capped by rules" : "answer the open questions first", "t"],
     ["Investment", e?.cost !== null && e?.cost !== undefined ? money0(e.cost) : "Input needed", T() > 1 ? `over ${T()} ${state.periodUnit}s` : "cost at risk"],
     ["Projected profit", e?.net !== null && e?.net !== undefined ? `<span class="${e.net >= 0 ? "pos" : "neg"}">${money0(e.net)}</span>` : "n/a", `at ${effRec(rid)}% recovery (assumption)`],
     ["ROI", e?.roi !== null && e?.roi !== undefined ? `<span class="${e.roi >= 0 ? "pos" : "neg"}">${fmtRoi(e.roi)}</span>` : "n/a", "same assumption"],
@@ -593,6 +595,7 @@ function renderPilot() {
   const iv = pilotOption(); const p = state.analysis?.pilot; const host = $("#pilot");
   if (!iv || !p) { host.innerHTML = `<h3>Pilot plan</h3><p class="hint">No option needs a pilot on this evidence.</p>`; return; }
   const ev = evaluateIntervention(state.fi, iv);
+  if (ev.status === "missing_base" || ev.status === "missing_cost") { host.innerHTML = `<h3>Pilot plan</h3><p class="hint">A pilot can be sized once the missing figures are in: ${ev.status === "missing_cost" ? `the cost of ${esc(iv.name)}` : "customer counts, rates, revenue and margin"}.</p>`; return; }
   const n = ev.pilot?.n_per_arm; const base = state.fi.baseline_rate?.value;
   const need = ev.status === "ok" ? ev.required_rate : null;
   const md = n ? mde((base ?? 0) / 100, n) : null;
@@ -765,7 +768,7 @@ function buildBriefHtml() {
   <h1>${esc(state.caseInfo.title)}</h1>
   ${stale ? '<div class="bk-warn">! Inputs changed after this evaluation. Re-run before relying on the verdict.</div>' : ""}
   <div class="bk-ban ${cls}"><div class="bk-ic">${icon}</div><div class="bk-bt"><div class="bk-l">Management proposal</div><div class="bk-big">${esc(LABEL[pst] || pst)}</div></div>
-    <div class="bk-bh"><div class="bk-head">${esc(shorten(v.headline, 140))}</div><div class="bk-rec">Recommended instead: <b>${esc(ivName(recommendedId()))}</b></div></div></div>
+    <div class="bk-bh"><div class="bk-head">${esc(shorten(v.headline, 140))}</div><div class="bk-rec">${recommendedId() ? `Recommended instead: <b>${esc(ivName(recommendedId()))}</b>` : "No option can be funded on this evidence yet."}</div></div></div>
   <div class="bk-tiles">
     ${tile("Money at risk", hasEco(P) ? fmt.money(P.spend_at_risk) : "Input needed", "if the proposal goes ahead")}
     ${tile("Wasted on loyal customers", hasEco(P) ? fmt.money(P.leakage) : "n/a", "discount paid to customers who would stay anyway")}
