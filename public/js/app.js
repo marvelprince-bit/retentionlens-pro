@@ -1,5 +1,6 @@
 import { evaluateAll, fmt, KINDS, economicGate, sensitivity, waterfall } from "./finance.js";
 import { sensitivityChart, waterfallChart } from "./charts.js";
+import { classify, scenarioEconomics, combineEconomics, conflicts, overrideCheck, assumptionDiff, rank, DO_NOTHING, STATES } from "./decision.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -9,7 +10,8 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const state = {
   caseId: null, image: null, csv: null,
   extract: null, evidence: [], fi: {}, interventions: [],
-  analysis: null, analyzedSig: null, saved: false, rating: 0, playbook: null
+  analysis: null, analyzedSig: null, saved: false, rating: 0, playbook: null,
+  orig: null, assump: { recovery: {}, periods: 1 }, selected: new Set(), choice: null, recorded: null
 };
 
 const FI_ROWS = [
@@ -148,6 +150,11 @@ function applyExtract(ex, typed) {
   state.fi = clone(ex.finance_inputs);
   state.interventions = [ex.proposed_intervention, ...ex.alternatives].map(clone);
   state.caseInfo = { title: ex.case_title, business_type: ex.business_type, management_belief: ex.management_belief, situation: typed.situation, proposal: typed.proposal };
+  state.orig = { fi: clone(state.fi), ivs: clone(state.interventions) };
+  state.assump = { recovery: {}, periods: 1 }; state.selected = new Set(); state.choice = null; state.recorded = null;
+  const per = $("#periods"); if (per) per.value = 1;
+  const unit = /month/i.test(ex.finance_inputs?.horizon || "") ? "month" : /year|annual/i.test(ex.finance_inputs?.horizon || "") ? "year" : /quarter/i.test(ex.finance_inputs?.horizon || "") ? "quarter" : "period";
+  state.periodUnit = unit; const pu = $("#periodUnit"); if (pu) pu.textContent = unit;
 }
 
 async function analyzeNow() {
@@ -165,7 +172,7 @@ function showPending() {
   $("#vrec").innerHTML = "Recommendation pending"; $("#vreason").innerHTML = '<span class="shimmer"></span><span class="shimmer" style="width:70%"></span>'; $("#vadj").innerHTML = "";
   show("#insufficient", false); show("#injection", false);
   $("#stale").classList.remove("on");
-  renderKpis(); renderWhatIf(); initNav();
+  renderKpis(); renderWhatIf(); renderWorkspace(); renderDiff(); initNav();
   $("#verdictCard").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -199,16 +206,156 @@ async function tryLoadSaved(id, why) {
 }
 
 /* ---------- rendering ---------- */
-function renderAll() { renderVerdict(); renderKpis(); renderWhatIf(); renderEconomics(); renderEvidence(); renderHyps(); renderAgainst(); renderPilot(); renderKb(); renderMeta(); updateStale(); }
+function renderAll() { renderVerdict(); renderKpis(); renderWhatIf(); renderEconomics(); renderWorkspace(); renderDiff(); renderStudio(); renderEvidence(); renderHyps(); renderAgainst(); renderPilot(); renderKb(); renderMeta(); updateStale(); }
 
-function ivName(id) { return state.interventions.find((i) => i.id === id)?.name || id; }
+const ST_CLASS = { Approve: "st-ap", "Approve pilot": "st-pi", Revise: "st-rv", Reject: "st-rj", Abstain: "st-ab", Baseline: "st-bl" };
+const ST_ICON = { Approve: "✓", "Approve pilot": "✓", Revise: "↺", Reject: "✕", Abstain: "–", Baseline: "○" };
+function noteFor(id) { return (state.analysis?.intervention_notes || []).find((n) => n.intervention_id === id) || null; }
+function allOptions() { return [...state.interventions, DO_NOTHING]; }
+function classesNow() {
+  const out = {}; const ins = !!state.analysis?.insufficient_evidence;
+  allOptions().forEach((iv) => { out[iv.id] = classify({ fi: state.fi, iv, note: noteFor(iv.id), insufficient: ins }); });
+  return out;
+}
+function stBadge(st) { return `<span class="st ${ST_CLASS[st] || "st-ab"}"><span aria-hidden="true">${ST_ICON[st] || ""}</span> ${esc(st)}</span>`; }
+
+function renderVerdictState() {
+  if (!state.analysis) return;
+  const c = classesNow().P; const st = c?.state || state.analysis.verdict.proposal_status;
+  const cls = st === "Approve" || st === "Approve pilot" ? "s-approve" : st === "Reject" ? "s-reject" : st === "Abstain" ? "s-abstain" : "s-test";
+  $("#vstatus").className = `vstatus ${cls}`;
+  $("#vstatus").innerHTML = `<small>Proposal · system recommendation</small><span class="vicon" aria-hidden="true">${ST_ICON[st] || ""}</span>${esc(st)}${c?.constrained ? `<em>Model proposed ${esc(c.ai)}; limited by rule</em>` : ""}`;
+}
+
+function fmtRoi(r) { return r === null || r === undefined || !isFinite(r) ? "n/a" : `${r >= 0 ? "+" : ""}${(r * 100).toFixed(0)}%`; }
+
+function renderWorkspace() {
+  const host = $("#ws"); if (!host) return;
+  const classes = state.analysis ? classesNow() : null;
+  const T = state.assump.periods;
+  const rows = allOptions().map((iv) => ({ iv, cls: classes ? classes[iv.id] : { state: iv.is_baseline ? "Baseline" : "Pending", ev: null } }));
+  const ordered = classes ? rank(rows) : rows;
+  const recId = state.analysis?.verdict?.recommended_intervention_id;
+  host.innerHTML = ordered.map(({ iv, cls }, i) => {
+    const n = noteFor(iv.id);
+    const sc = iv.is_baseline ? null : scenarioEconomics(state.fi, iv, state.assump.recovery[iv.id], T);
+    const ev = sc?.ev;
+    const share = ev?.share_of_headroom;
+    const meterCls = !ev ? "" : ev.status === "cannot_break_even" || share > 1 || ev.required_rate > 100 ? "bad" : share > 0.6 ? "mid" : "good";
+    const meter = iv.is_baseline ? "" : ev && (ev.status === "ok" || ev.status === "cannot_break_even") && share !== undefined
+      ? `<div class="wmeter"><div class="evq">${ev.status === "cannot_break_even" ? "Never breaks even" : `Must win back ${fmt.int(ev.break_even_rounded)} of ${fmt.int(ev.headroom)} lost (${fmt.ratio(share)})`}</div><div class="meter"><i class="${meterCls}" style="width:${Math.min(100, (ev.status === "cannot_break_even" ? 1.6 : share) * 66.6)}%"></i><span class="cap"></span></div></div>`
+      : `<div class="evq">${ev && ev.status === "missing_cost" ? "Cost not provided. Enter it under Scenario analysis." : ev && ev.status === "missing_base" ? "Base inputs missing." : ""}</div>`;
+    const rec = state.assump.recovery[iv.id];
+    const recCtl = iv.is_baseline ? "" : `<div class="wrec"><span>Expected recovery <em class="ua">your assumption</em></span>
+      <div class="row"><input class="edit" type="number" min="0" max="100" step="5" data-rec="${esc(iv.id)}" value="${rec ?? ""}" placeholder="%" aria-label="Expected recovery for ${esc(iv.name)}"> <span class="evq">% of lost</span>
+      ${[25, 50, 100].map((v) => `<button class="btn sm ghost" type="button" data-recq="${esc(iv.id)}" data-v="${v}">${v}%</button>`).join("")}</div></div>`;
+    const money = iv.is_baseline ? `<div class="wfig"><div><span>Spend at risk</span><b>$0</b></div><div><span>Net profit</span><b>$0</b></div><div><span>ROI</span><b>Reference</b></div></div>`
+      : `<div class="wfig"><div><span>Spend at risk</span><b>${ev && ev.spend_at_risk !== undefined ? fmt.money(T > 1 ? ev.leakage * T + ev.fixed_cost : ev.spend_at_risk) : "n/a"}</b></div>
+         <div><span>Net profit</span><b class="${sc?.status === "ok" ? (sc.net >= 0 ? "pos" : "neg") : ""}">${sc?.status === "ok" ? fmt.money(sc.net) : "Set recovery"}</b></div>
+         <div><span>ROI</span><b class="${sc?.status === "ok" ? (sc.roi >= 0 ? "pos" : "neg") : ""}">${sc?.status === "ok" ? fmtRoi(sc.roi) : "Set recovery"}</b></div></div>`;
+    const evid = iv.is_baseline || !n ? (iv.is_baseline ? `<p class="wj">No spend and no change. Expected rate stays at ${state.fi.baseline_rate?.value ?? "n/a"}%.</p>` : `<p class="wj evq">${state.analysis ? "Not assessed for this option." : "Assessment in progress."}</p>`)
+      : `<div class="wev"><span class="tagline">Evidence <b>${esc(cls.strength || n.evidence_strength)}</b></span>${n.supporting_evidence_ids.map((id) => `<button class="cite ev sup" type="button" data-ev="${esc(id)}" title="Supports">${esc(id)}</button>`).join("")}${n.contradicting_evidence_ids.map((id) => `<button class="cite ev con" type="button" data-ev="${esc(id)}" title="Contradicts">✕ ${esc(id)}</button>`).join("")}</div>
+         <p class="wj">${esc(n.justification || n.assessment)}</p>${cls.constrained ? `<p class="wrule">Model proposed ${esc(cls.ai)}. ${esc(cls.ceiling.reason)}</p>` : cls.ceiling && cls.state === cls.ceiling.state && cls.state !== cls.ai ? `<p class="wrule">${esc(cls.ceiling.reason)}</p>` : ""}`;
+    const sel = state.selected.has(iv.id);
+    return `<article class="wcard ${sel ? "sel" : ""} ${iv.id === recId ? "airec" : ""}">
+      <header><span class="wrank">${classes ? i + 1 : ""}</span><div class="wname"><small>${iv.is_baseline ? "Baseline" : iv.is_proposed ? "Management proposal" : "Alternative"}${iv.id === recId ? " · AI recommended" : ""}</small>${esc(iv.name)}</div>${classes ? stBadge(cls.state) : `<span class="st st-ab">Pending</span>`}</header>
+      ${meter}${money}${recCtl}${evid}
+      ${state.analysis ? `<label class="wsel"><input type="checkbox" data-sel="${esc(iv.id)}" ${sel ? "checked" : ""}> Select for decision</label>` : ""}
+    </article>`;
+  }).join("");
+  $$("#ws [data-rec]").forEach((inp) => inp.addEventListener("input", () => { const v = parseNum(inp.value); if (v === null) delete state.assump.recovery[inp.dataset.rec]; else state.assump.recovery[inp.dataset.rec] = Math.min(100, Math.max(0, v)); renderWorkspaceKeepFocus(inp); }));
+  $$("#ws [data-recq]").forEach((b) => b.onclick = () => { state.assump.recovery[b.dataset.recq] = Number(b.dataset.v); renderWorkspace(); renderDiff(); renderStudio(); });
+  $$("#ws [data-sel]").forEach((cb) => cb.onchange = () => { if (cb.checked) state.selected.add(cb.dataset.sel); else state.selected.delete(cb.dataset.sel); renderWorkspace(); renderStudio(); });
+  $$("#ws [data-ev]").forEach((b) => b.onclick = () => { const d = $("#evDetails"); if (d) d.open = true; const r = document.getElementById(`ev-${b.dataset.ev}`); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.classList.add("hl"); setTimeout(() => r.classList.remove("hl"), 1800); } });
+}
+function renderWorkspaceKeepFocus(inp) {
+  const id = inp.dataset.rec, pos = inp.selectionStart;
+  renderWorkspace(); renderDiff(); renderStudio();
+  const again = $(`#ws [data-rec="${id}"]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch { /* number input */ } }
+}
+
+function renderDiff() {
+  const host = $("#diffBox"); if (!host || !state.orig) return;
+  const rows = assumptionDiff(state.orig.fi, state.fi, state.orig.ivs, state.interventions);
+  const recs = Object.entries(state.assump.recovery).map(([id, v]) => ({ item: `${ivName(id)}: expected recovery`, from: null, to: `${v}%`, user: true }));
+  if (state.assump.periods > 1) recs.push({ item: "Effect duration", from: 1, to: `${state.assump.periods} ${state.periodUnit || "period"}s`, user: true });
+  const all = [...rows, ...recs];
+  host.innerHTML = all.length ? `<div class="diff"><div class="diffh"><b>${all.length} assumption${all.length === 1 ? "" : "s"} ${all.length === 1 ? "differs" : "differ"} from the extracted evidence</b><span class="evq">Evidence strength and recommendations are unaffected by these changes.</span></div>
+    <table class="t"><tr><th>Item</th><th>Extracted</th><th>Current</th></tr>${all.map((r) => `<tr><td>${esc(r.item)}</td><td class="num">${r.user ? "not in evidence" : esc(r.from ?? "missing")}</td><td class="num"><span class="tag src-edited">${esc(r.to ?? "cleared")}</span></td></tr>`).join("")}</table></div>`
+    : `<div class="diff ok"><b>All inputs match the extracted evidence.</b> <span class="evq">Any change you make is tracked here and in the decision record.</span></div>`;
+}
+
+const DECISIONS = ["Approve", "Approve pilot", "Revise", "Reject", "Abstain"];
+function selectedOptions() { return allOptions().filter((iv) => state.selected.has(iv.id)); }
+function renderStudio() {
+  if (!state.analysis || !$("#stSel")) return;
+  const classes = classesNow();
+  const sel = selectedOptions();
+  $("#stSel").innerHTML = sel.length ? sel.map((iv) => `<div class="stopt"><span>${esc(iv.name)}</span>${stBadge(classes[iv.id].state)}</div>`).join("") : `<p class="evq">Select one or more options in the decision workspace.</p>`;
+  const real = sel.filter((iv) => !iv.is_baseline);
+  let combo = "";
+  if (real.length) {
+    const cmb = combineEconomics(state.fi, real, state.assump.recovery, state.assump.periods);
+    const cf = conflicts(real);
+    if (cmb.status === "incomplete") combo = `<p class="evq">Economics incomplete for the selection: enter the missing inputs.</p>`;
+    else combo = `<div class="combo">${real.length > 1 ? `<b>Combined economics</b>` : `<b>Economics</b>`}
+      <div class="wfig"><div><span>Break-even</span><b>${isFinite(cmb.break_even) ? fmt.int(Math.ceil(cmb.break_even - 1e-9)) : "Never"}</b></div><div><span>Spend at risk</span><b>${fmt.money(cmb.leakage * state.assump.periods + cmb.fixed_cost)}</b></div>
+      <div><span>Net profit</span><b class="${cmb.status === "ok" ? (cmb.net >= 0 ? "pos" : "neg") : ""}">${cmb.status === "ok" ? fmt.money(cmb.net) : "Set recovery"}</b></div><div><span>ROI</span><b>${cmb.status === "ok" ? fmtRoi(cmb.roi) : "Set recovery"}</b></div></div>
+      ${cmb.capped ? `<p class="evq">Combined recovery capped at the ${fmt.int(cmb.headroom)} customers actually lost, so benefits are not double counted.</p>` : ""}
+      ${cf.map((c) => `<p class="cflag bad">✕ ${esc(c)}</p>`).join("")}</div>`;
+  }
+  $("#stCombo").innerHTML = combo;
+  $("#stDec").innerHTML = DECISIONS.map((d) => `<button type="button" role="radio" aria-checked="${state.choice === d}" class="stchoice ${state.choice === d ? "on" : ""}" data-d="${esc(d)}">${stBadge(d)}</button>`).join("");
+  $$("#stDec [data-d]").forEach((b) => b.onclick = () => { state.choice = b.dataset.d; renderStudio(); });
+  const chk = overrideCheck(state.choice, sel, classes);
+  const why = $("#stWhy").value.trim(), who = $("#stWho").value.trim();
+  $("#stWhyReq").textContent = chk.override ? "required: this departs from the system recommendation" : "recommended";
+  $("#stGate").innerHTML = (chk.override ? `<div class="alert warn" style="margin:10px 0 0"><b>Override.</b> ${chk.reasons.map(esc).join(" ")}</div>` : "")
+    + (chk.hardGate ? `<label class="ack"><input type="checkbox" id="stAck" ${state.ack ? "checked" : ""}> I acknowledge that a selected option fails the economic gate under current inputs, and accept accountability for approving it.</label>` : "");
+  const ackEl = $("#stAck"); if (ackEl) ackEl.onchange = () => { state.ack = ackEl.checked; renderStudio(); };
+  const cf = conflicts(real);
+  const missing = [];
+  if (!sel.length) missing.push("select an option");
+  if (!state.choice) missing.push("choose a decision");
+  if (!who) missing.push("name the decision maker");
+  if (chk.override && why.length < 30) missing.push("write a justification of at least 30 characters");
+  if (chk.hardGate && !state.ack) missing.push("acknowledge the economic gate");
+  if (cf.length && (state.choice === "Approve" || state.choice === "Approve pilot")) missing.push("resolve the conflicting options");
+  $("#stRecord").disabled = missing.length > 0;
+  $("#stHint").textContent = missing.length ? `To record: ${missing.join(", ")}.` : "Ready to record.";
+  renderRecorded();
+}
+function recordDecision() {
+  const classes = classesNow(); const sel = selectedOptions();
+  const chk = overrideCheck(state.choice, sel, classes);
+  const real = sel.filter((iv) => !iv.is_baseline);
+  state.recorded = {
+    at: new Date().toISOString(), decision: state.choice, by: $("#stWho").value.trim(), justification: $("#stWhy").value.trim(),
+    options: sel.map((iv) => ({ id: iv.id, name: iv.name, system: classes[iv.id].state, ai: classes[iv.id].ai })),
+    override: chk.override, hardGate: chk.hardGate, reasons: chk.reasons,
+    combined: real.length ? combineEconomics(state.fi, real, state.assump.recovery, state.assump.periods) : null,
+    sig: sig() + JSON.stringify(state.assump)
+  };
+  try { const log = JSON.parse(localStorage.getItem("rlpro_decisions") || "[]"); log.push({ ...state.recorded, case: state.caseInfo?.title }); localStorage.setItem("rlpro_decisions", JSON.stringify(log.slice(-50))); } catch { /* storage unavailable */ }
+  toast("Decision recorded"); renderStudio();
+}
+function renderRecorded() {
+  const r = state.recorded; const host = $("#stDone"); if (!host) return;
+  if (!r) { host.innerHTML = ""; return; }
+  const changed = r.sig !== sig() + JSON.stringify(state.assump);
+  host.innerHTML = `<div class="recd ${r.override ? "ovr" : ""}"><div><small>Decision recorded ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}</small>
+    <b>${stBadge(r.decision)} ${esc(r.options.map((o) => o.name).join(" + "))}</b><span>by ${esc(r.by)}${r.override ? " · override of the system recommendation" : " · consistent with the system recommendation"}${r.hardGate ? " · economic gate acknowledged" : ""}</span>
+    ${r.justification ? `<p>${esc(r.justification)}</p>` : ""}${changed ? `<p class="cflag bad">Inputs changed after this decision was recorded. Record again to update.</p>` : ""}</div>
+    <button class="btn primary" type="button" id="stDl">Download decision record</button></div>`;
+  $("#stDl").onclick = downloadReport;
+}
+
+function ivName(id) { return allOptions().find((i) => i.id === id)?.name || id; }
 
 function renderVerdict() {
   const a = state.analysis, v = a.verdict;
-  const cls = v.proposal_status === "Approve" ? "s-approve" : v.proposal_status === "Reject" ? "s-reject" : "s-test";
-  $("#vstatus").className = `vstatus ${cls}`;
-  const icon = v.proposal_status === "Approve" ? "✓" : v.proposal_status === "Reject" ? "✕" : "!";
-  $("#vstatus").innerHTML = `<small>Management proposal</small><span class="vicon" aria-hidden="true">${icon}</span>${esc(v.proposal_status)}`;
+
+  renderVerdictState();
   $("#vcase").textContent = state.caseInfo?.title || "Case";
   $("#vh").textContent = v.headline;
   $("#vrec").innerHTML = `Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b>`;
@@ -446,7 +593,7 @@ function updateStale() {
 
 /* ---------- edits ---------- */
 function parseNum(v) { const n = Number(String(v).replace(/[$,%\s]/g, "")); return v === "" || Number.isNaN(n) ? null : n; }
-function afterEdit() { renderEconomics(); renderKpis(); syncSliders(); if (state.analysis) { renderPilot(); updateStale(); } }
+function afterEdit() { renderEconomics(); renderKpis(); syncSliders(); renderWorkspace(); renderDiff(); if (state.analysis) { renderPilot(); updateStale(); renderStudio(); renderVerdictState(); } }
 function onFiEdit(e) {
   const k = e.target.dataset.fi; const v = parseNum(e.target.value);
   state.fi[k] = { ...(state.fi[k] || {}), value: v, source: v === null ? "missing" : (state.fi[k]?.source === "missing" ? "text" : state.fi[k]?.source), edited: true, note: state.fi[k]?.note || "" };
@@ -488,7 +635,8 @@ function buildBriefHtml() {
   const P = evs.find((e) => e.id === "P"); const R = evs.find((e) => e.id === v.recommended_intervention_id);
   const h1 = a.hypotheses[0];
   const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  const cls = v.proposal_status === "Approve" ? "ok" : v.proposal_status === "Reject" ? "no" : "tf";
+  const pst = classesNow().P?.state || v.proposal_status;
+  const cls = pst === "Approve" || pst === "Approve pilot" ? "ok" : pst === "Reject" ? "no" : "tf";
   const be = (e) => !e ? "n/a" : e.status === "ok" ? fmt.int(e.break_even_rounded) : e.status === "cannot_break_even" ? "Never" : "Input required";
   const kpi = (l, val, sub) => `<td><div class="bk-l">${esc(l)}</div><div class="bk-v">${esc(val)}</div><div class="bk-s">${esc(sub)}</div></td>`;
   const ecoRows = evs.map((e) => `<tr${e.id === v.recommended_intervention_id ? ' class="rec"' : ""}><td><b>${esc(e.name)}</b><br><span class="bk-s">${e.is_proposed ? "Management proposal" : e.id === v.recommended_intervention_id ? "Recommended" : "Alternative"}</span></td>
@@ -503,15 +651,14 @@ function buildBriefHtml() {
   <div class="bk-top"><div><div class="bk-brand">RetentionLens Pro</div><div class="bk-doc">Retention Decision Record</div></div><div class="bk-meta">${esc(date)}<br>Knowledge base v${esc(a.retrieval.version)}</div></div>
   <h1>${esc(state.caseInfo.title)}</h1>
   ${stale ? '<div class="bk-warn">Inputs were edited after this evaluation. Re-run before relying on the verdict.</div>' : ""}
-  <div class="bk-dec ${cls}"><div class="bk-stat"><span>Management proposal</span>${esc(v.proposal_status)}</div><div><div class="bk-head">${esc(v.headline)}</div><div class="bk-rec">Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b></div><div class="bk-reason">${esc(v.reason)}</div></div></div>
+  <div class="bk-dec ${cls}"><div class="bk-stat"><span>Proposal · system recommendation</span>${esc(classesNow().P?.state || v.proposal_status)}</div><div><div class="bk-head">${esc(v.headline)}</div><div class="bk-rec">Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b></div><div class="bk-reason">${esc(v.reason)}</div></div></div>
   <table class="bk-kpi"><tr>
     ${kpi("Proposal exposure", P && P.spend_at_risk != null ? fmt.money(P.spend_at_risk) : "Input required", P && P.leakage != null ? `${fmt.money(P.leakage)} leakage to customers who would convert anyway` : "")}
     ${kpi("Proposal break-even", be(P), P?.headroom != null ? `customers required, against ${fmt.int(P.headroom)} lost` : "incremental customers required")}
     ${kpi("Recommended break-even", be(R), R?.share_of_headroom != null ? `${fmt.ratio(R.share_of_headroom)} of lost customers` : "")}
     ${kpi("Primary driver", h1 ? h1.confidence + " confidence" : "Insufficient evidence", h1 ? h1.cause : "")}
   </tr></table>
-  <h2>Option economics</h2>
-  <table class="bk-t"><tr><th>Option</th><th>Spend at risk</th><th>Leakage</th><th>Break-even customers</th><th>Share of lost needed</th><th>Feasibility</th></tr>${ecoRows}</table>
+  ${briefDecisionSections()}
   <div class="bk-cols"><div>
   <h2>Driver assessment</h2><ol>${a.hypotheses.map((h) => `<li><b>${esc(h.cause)}</b> <span class="bk-s">(${esc(h.confidence)}; evidence ${esc(h.evidence_ids.join(", ") || "none")}; ${esc(h.playbook_ids.join(", ") || "no knowledge base match")})</span><br>${esc(h.reasoning)}</li>`).join("")}</ol>
   </div><div>
@@ -528,13 +675,41 @@ function buildBriefHtml() {
   <div class="bk-foot">Economics are computed deterministically from the inputs shown. Drivers are hypotheses supported by cited evidence; causality is established by the pilot. Extraction ${esc(state.extract?.meta?.model || "n/a")}, assessment ${esc(a.meta?.model || "n/a")}.</div>
   </div>`;
 }
+function briefDecisionSections() {
+  const classes = classesNow(); const T = state.assump.periods;
+  const rows = rank(allOptions().map((iv) => ({ iv, cls: classes[iv.id] }))).map(({ iv, cls }) => {
+    const sc = iv.is_baseline ? null : scenarioEconomics(state.fi, iv, state.assump.recovery[iv.id], T);
+    const ev = sc?.ev;
+    return `<tr><td><b>${esc(iv.name)}</b></td><td>${esc(cls.state)}${cls.constrained ? ` (model: ${esc(cls.ai)})` : ""}</td><td>${esc(cls.strength || (iv.is_baseline ? "n/a" : "None"))}</td>
+      <td class="n">${iv.is_baseline ? "$0" : ev && ev.spend_at_risk !== undefined ? fmt.money(T > 1 ? ev.leakage * T + ev.fixed_cost : ev.spend_at_risk) : "Input required"}</td>
+      <td class="n">${iv.is_baseline ? "0" : ev?.status === "ok" ? fmt.int(ev.break_even_rounded) : ev?.status === "cannot_break_even" ? "Never" : "Input required"}</td>
+      <td class="n">${state.assump.recovery[iv.id] !== undefined ? state.assump.recovery[iv.id] + "%" : iv.is_baseline ? "" : "not set"}</td>
+      <td class="n">${iv.is_baseline ? "$0" : sc?.status === "ok" ? fmt.money(sc.net) : ""}</td><td class="n">${sc?.status === "ok" ? fmtRoi(sc.roi) : ""}</td></tr>`;
+  }).join("");
+  const diff = assumptionDiff(state.orig?.fi, state.fi, state.orig?.ivs, state.interventions);
+  const recs = Object.entries(state.assump.recovery);
+  const assumptions = (diff.length || recs.length || T > 1) ? `<table class="bk-t"><tr><th>Assumption</th><th>Extracted</th><th>Used</th></tr>${diff.map((r) => `<tr><td>${esc(r.item)}</td><td>${esc(r.from ?? "missing")}</td><td>${esc(r.to ?? "cleared")}</td></tr>`).join("")}${recs.map(([id, v]) => `<tr><td>${esc(ivName(id))}: expected recovery</td><td>not in evidence</td><td>${v}% of lost customers</td></tr>`).join("")}${T > 1 ? `<tr><td>Effect duration</td><td>1</td><td>${T} ${esc(state.periodUnit || "period")}s</td></tr>` : ""}</table>` : `<p>All figures as extracted from the evidence; no assumptions modified.</p>`;
+  const r = state.recorded;
+  const dec = r ? `<table class="bk-t"><tr><th style="width:24%">Decision</th><td><b>${esc(r.decision)}</b>: ${esc(r.options.map((o) => o.name).join(" + "))}</td></tr>
+    <tr><th>Decision maker</th><td>${esc(r.by)} · ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}</td></tr>
+    <tr><th>System recommendation</th><td>${esc(r.options.map((o) => `${o.name}: ${o.system}`).join("; "))}</td></tr>
+    <tr><th>Override</th><td>${r.override ? `Yes. ${esc(r.reasons.join(" "))}` : "No. Consistent with the system recommendation."}${r.hardGate ? " Economic gate failure acknowledged by the decision maker." : ""}</td></tr>
+    <tr><th>Justification</th><td>${esc(r.justification || "None provided")}</td></tr></table>`
+    : `<p>No management decision has been recorded. This document records the system recommendation only.</p>`;
+  return `<div class="bk-sec"><h2>Alternatives evaluated</h2><table class="bk-t"><tr><th>Option</th><th>Recommendation</th><th>Evidence</th><th>Spend at risk</th><th>Break-even</th><th>Assumed recovery</th><th>Net profit</th><th>ROI</th></tr>${rows}</table>
+    <p class="bk-s" style="margin-top:4px">Recommendations combine model assessment with fixed economic and evidence rules. Net profit and ROI appear only where a recovery rate was assumed by the user.</p></div>
+    <div class="bk-sec"><h2>Assumptions</h2>${assumptions}</div>
+    <div class="bk-sec"><h2>Management decision</h2>${dec}</div>`;
+}
+
 function briefText() {
   const { a, evs } = briefData(); const v = a.verdict; const p = a.pilot;
-  const L = [`RETENTION DECISION BRIEF: ${state.caseInfo.title}`, ``, `Management proposal: ${v.proposal_status}. ${v.headline}`, `Recommended pilot: ${ivName(v.recommended_intervention_id)}. ${v.reason}`, ``, `ECONOMICS`];
+  const L = [`RETENTION DECISION BRIEF: ${state.caseInfo.title}`, ``, `Proposal, system recommendation: ${classesNow().P?.state || v.proposal_status}. ${v.headline}`, `Recommended pilot: ${ivName(v.recommended_intervention_id)}. ${v.reason}`, ``, `ECONOMICS`];
   evs.forEach((e) => L.push(`- ${e.name}: ${e.status === "ok" ? `spend at risk ${fmt.money(e.spend_at_risk)}, break-even ${fmt.int(e.break_even_rounded)} extra customers, ${e.feasibility}` : e.status === "cannot_break_even" ? "cannot break even" : "cost input needed"}`));
   L.push("", "HYPOTHESES"); a.hypotheses.forEach((h) => L.push(`${h.rank}. ${h.cause} (${h.confidence}; ${h.playbook_ids.join(", ") || "no playbook match"})`));
   L.push("", "CASE AGAINST THE PROPOSAL"); a.case_against_proposal.forEach((x) => L.push(`- ${x}`));
   L.push("", `PILOT: ${p.treatment} vs ${p.holdout}. Metric: ${p.primary_metric}. ${p.duration_days} days. Scale if: ${p.scale_rule} Stop if: ${p.stop_rule}`);
+  if (state.recorded) L.push("", `MANAGEMENT DECISION: ${state.recorded.decision} (${state.recorded.options.map((o) => o.name).join(" + ")}) by ${state.recorded.by}.${state.recorded.override ? " Override: " + state.recorded.justification : ""}`);
   return L.join("\n");
 }
 
@@ -576,6 +751,8 @@ async function loadPlaybook() {
 function openKb(id) { $("#kbDrawer").classList.add("on"); const el = document.getElementById(`kball-${id}`); if (el) { el.scrollIntoView({ block: "start" }); el.style.outline = "2px solid var(--lime)"; setTimeout(() => el.style.outline = "", 1800); } }
 
 function resetResults() {
+  state.selected = new Set(); state.choice = null; state.recorded = null; state.ack = false;
+  if ($("#stWhy")) { $("#stWhy").value = ""; }
   state.extract = null; state.analysis = null; state.analyzedSig = null; state.saved = false; state.rating = 0;
   $("#results").classList.remove("on", "pending"); show("#runError", false); show("#savedNote", false); show("#inputError", false);
   renderStars();
@@ -596,6 +773,10 @@ function wire() {
   $("#csvInput").onchange = async () => { const f = $("#csvInput").files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) return inputError("CSV is over 5 MB. Export a summary or the relevant rows."); setCsv(f.name, await f.text()); $("#csvInput").value = ""; };
   $("#rmCsv").onclick = clearCsv;
   $("#evaluate").onclick = evaluate;
+  $("#periods").addEventListener("input", () => { const v = Math.max(1, Math.min(36, Math.round(parseNum($("#periods").value) || 1))); state.assump.periods = v; renderWorkspace(); renderDiff(); renderStudio(); });
+  $("#stRecord").onclick = recordDecision;
+  $("#stWhy").addEventListener("input", () => renderStudio());
+  $("#stWho").addEventListener("input", () => renderStudio());
   $("#presentBtn").onclick = () => { const on = document.body.classList.toggle("present"); $("#presentBtn").setAttribute("aria-pressed", on); $("#presentBtn").textContent = on ? "Exit presentation view" : "Presentation view"; if (on && $("#results").classList.contains("on")) $("#verdictCard").scrollIntoView({ block: "start" }); };
   $("#reassess").onclick = reassess;
   $("#newCase").onclick = () => { resetResults(); clearImage(); clearCsv(); $("#situation").value = ""; $("#proposal").value = ""; state.caseId = null; $$("#samples .chip").forEach((c) => c.classList.remove("active")); window.scrollTo({ top: 0, behavior: "smooth" }); };

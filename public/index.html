@@ -93,9 +93,11 @@
   <section id="results" aria-live="polite">
     <nav class="rnav" id="rnav" aria-label="Result sections">
       <a href="#verdictCard" data-sec="verdictCard">Decision</a>
-      <a href="#ecoCard" data-sec="ecoCard">Economics</a>
+      <a href="#wsCard" data-sec="wsCard">Options</a>
+      <a href="#ecoCard" data-sec="ecoCard">Scenarios</a>
       <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Drivers</a>
       <a href="#pilotCard" data-sec="pilotCard" class="needs-analysis">Pilot</a>
+      <a href="#studioCard" data-sec="studioCard" class="needs-analysis">Decide</a>
       <a href="#evCard" data-sec="evCard">Details</a>
     </nav>
     <div class="stale" id="stale">
@@ -123,9 +125,17 @@
     <div id="insufficient" class="alert warn hidden"></div>
     <div id="injection" class="alert warn hidden"></div>
 
+    <section class="card" id="wsCard" aria-labelledby="wsTitle">
+      <h2 id="wsTitle"><span class="sec-num">02</span> Decision workspace</h2>
+      <p class="hint">Every option, including doing nothing, ranked by the system recommendation. Recovery rates are your assumptions; they change ROI, never the evidence or the recommendation.</p>
+      <div class="wsbar"><span class="legend"><b class="st st-ap">Approve</b><b class="st st-pi">Approve pilot</b><b class="st st-rv">Revise</b><b class="st st-rj">Reject</b><b class="st st-ab">Abstain</b></span>
+        <label class="hz">Effect lasts <input type="number" id="periods" min="1" max="36" step="1" value="1" aria-label="Number of periods the effect lasts"> <span id="periodUnit">period</span></label></div>
+      <div class="ws" id="ws"></div>
+    </section>
+
     <section class="card" id="ecoCard" aria-labelledby="ecoTitle">
-      <h2 id="ecoTitle"><span class="sec-num">02</span> Intervention economics</h2>
-      <p class="hint">Deterministic calculation, independent of the language model. Adjust any control and all figures recompute.</p>
+      <h2 id="ecoTitle"><span class="sec-num">03</span> Scenario analysis</h2>
+      <p class="hint">Deterministic calculation, independent of the language model. Adjust any control and every figure recomputes instantly.</p>
       <div class="gloss">
         <span class="tip" tabindex="0" data-tip="Money paid to customers who would have stayed or bought anyway. A blanket discount pays them too.">Leakage</span>
         <span class="tip" tabindex="0" data-tip="Total money the option puts at risk: leakage plus any fixed cost such as a campaign or a fix.">Spend at risk</span>
@@ -133,9 +143,9 @@
         <span class="tip" tabindex="0" data-tip="Customers lost since the earlier healthy rate. If break-even needs more than this, the option cannot pay back.">Lost customers</span>
         <span class="tip" tabindex="0" data-tip="A random group that does not get the intervention, so the pilot measures the real effect, not what would have happened anyway.">Holdout</span>
       </div>
+      <div id="diffBox"></div>
       <div class="whatif" id="whatif"></div>
-      <div class="subh">Option comparison <span>customers each option must win back to pay for itself</span></div>
-      <div class="meters" id="meters"></div>
+      <div class="meters hidden" id="meters"></div>
       <div class="charts2" id="chartsRow">
         <figure class="chartcard" id="sensCard"><figcaption>Break-even by discount level <span>Proposal, computed at every whole percent</span></figcaption><div id="sensChart" class="chost"></div></figure>
         <figure class="chartcard" id="wfCard"><figcaption>Exposure against recoverable margin <span id="wfSub">Proposal</span></figcaption><div id="wfChart" class="chost"></div></figure>
@@ -147,7 +157,7 @@
 
 
     <section class="card needs-analysis" id="hypCard" aria-labelledby="hypTitle">
-      <h2 id="hypTitle"><span class="sec-num">03</span> Drivers and counter-case</h2>
+      <h2 id="hypTitle"><span class="sec-num">04</span> Drivers and counter-case</h2>
       <p class="hint">Ranked hypotheses with cited evidence. Causality is established by the pilot.</p>
       <div id="hyps"></div>
       <div id="againstCard"><label class="f" style="margin-top:14px">Counter-case to the proposal</label><ul class="clean" id="against"></ul></div>
@@ -155,13 +165,35 @@
 
 
     <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
-      <h2 id="piTitle"><span class="sec-num">04</span> Pilot design</h2>
+      <h2 id="piTitle"><span class="sec-num">05</span> Pilot design</h2>
       <div id="pilotViz"></div>
       <div class="pilot" id="pilot"></div>
     </section>
 
+    <section class="card needs-analysis" id="studioCard" aria-labelledby="stTitle">
+      <h2 id="stTitle"><span class="sec-num">06</span> Management decision</h2>
+      <p class="hint">The system advises; management decides. Select options in the workspace, choose a decision and record it. Departing from the recommendation requires a written justification.</p>
+      <div class="studio">
+        <div>
+          <label class="f">Selected options</label>
+          <div id="stSel" class="stsel"></div>
+          <div id="stCombo"></div>
+        </div>
+        <div>
+          <label class="f">Decision</label>
+          <div class="stdec" id="stDec" role="radiogroup" aria-label="Management decision"></div>
+          <div class="strow"><label class="f" for="stWho">Decision maker</label><input id="stWho" class="edit wide" placeholder="Name and role"></div>
+          <label class="f" for="stWhy" style="margin-top:10px">Justification <span class="privacy" id="stWhyReq"></span></label>
+          <textarea id="stWhy" style="min-height:76px" placeholder="Why this decision, and what would change it."></textarea>
+          <div id="stGate"></div>
+          <div class="row" style="margin-top:12px;justify-content:space-between"><span class="privacy" id="stHint"></span><button class="btn primary" id="stRecord" type="button" disabled>Record decision</button></div>
+        </div>
+      </div>
+      <div id="stDone"></div>
+    </section>
+
     <section class="card" id="evCard" aria-labelledby="evTitle">
-      <details class="more" id="evDetails"><summary><span class="sec-num">05</span> Evidence and sources <span class="evq" id="evCount"></span></summary>
+      <details class="more" id="evDetails"><summary><span class="sec-num">07</span> Evidence and sources <span class="evq" id="evCount"></span></summary>
       <p class="hint" style="margin-top:10px">Each figure carries its source. Corrected figures are treated as confirmed inputs.</p>
       <div class="grid2">
         <div>
@@ -178,7 +210,7 @@
     </section>
 
     <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
-      <details class="more"><summary><span class="sec-num">06</span> Knowledge base retrieval</summary>
+      <details class="more"><summary><span class="sec-num">08</span> Knowledge base retrieval</summary>
       <p class="hint" id="kbHint" style="margin-top:10px"></p>
       <div id="kbList"></div></details>
     </section>
@@ -186,7 +218,7 @@
 
 
     <section class="card needs-analysis" aria-labelledby="fbTitle">
-      <h2 id="fbTitle"><span class="sec-num">07</span> Pilot program feedback</h2>
+      <h2 id="fbTitle"><span class="sec-num">09</span> Pilot program feedback</h2>
       <p class="hint">Rate the decision value of this evaluation. Responses are stored on this device during the pilot and can be exported for the program owner.</p>
       <div class="row">
         <div class="stars" id="stars" role="radiogroup" aria-label="Usefulness rating"></div>

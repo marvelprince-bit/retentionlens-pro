@@ -18,7 +18,11 @@ INPUTS YOU RECEIVE
 TASKS
 1. hypotheses: up to 4 ranked causes. Each is a hypothesis, never a proven cause; observational data cannot establish causality, the pilot is the test. Each must cite evidence_ids from the evidence list and playbook_ids from the retrieved entries (use an empty list if no entry fits). confidence High only when several independent pieces of evidence agree. would_change_my_mind names the specific evidence that would lower this hypothesis.
 2. case_against_proposal: 2 to 4 concrete points against management's proposal, using the evidence and the engine numbers (for example discount leakage to customers who would have bought anyway).
-3. intervention_notes: one per intervention id (P, A1, A2 as present).
+3. intervention_notes: exactly one per intervention id (P, A1, A2 as present). For each:
+   - supporting_evidence_ids: evidence ids that indicate this option addresses the real cause; contradicting_evidence_ids: evidence ids that argue against it. Use only ids from the evidence list.
+   - evidence_strength: Strong only with three or more independent supporting items and no material contradiction; Moderate with two; Weak with one; None if nothing in the evidence links the option to the problem.
+   - recommended_state: Approve (strong evidence, confirmed costs, low break-even burden), Approve pilot (promising but unproven), Revise (weak evidence or demanding economics), Reject (cannot pay back or targets the wrong cause), Abstain (cannot be judged from the evidence). Base it on evidence and the engine economics only; never on an assumed recovery rate.
+   - justification: one or two sentences citing the decisive evidence ids and engine figures.
 4. verdict: proposal_status is Approve, Test first or Reject for management's proposal. If the engine shows the proposal CANNOT BREAK EVEN, needs over 100% conversion, or needs more customers than were lost, proposal_status must be Reject, even when evidence is thin; ask for missing evidence about the alternatives instead. recommended_intervention_id is the intervention to pilot. headline is one short sentence a CFO would understand. reason cites the decisive evidence and economics.
 5. Choosing the recommendation: among options that address your top hypothesis, prefer the one with the lowest break-even burden (smallest share of lost customers needed, then lowest spend at risk) unless specific evidence makes it unworkable; if you choose a costlier option, say exactly why in verdict.reason. Never recommend an option whose economics are incomplete without saying which input is missing.
 6. pilot for the recommended intervention: treatment, randomized holdout, primary business metric, one guardrail metric, duration, a scale rule tied to the engine's break-even figures, and a stop rule. If the engine gives a sample size per arm, use it.
@@ -58,6 +62,12 @@ export function finalize(data, r, evIds, evs, meta) {
     h.playbook_ids.filter((id) => !ids.has(id)).forEach((id) => removed.push(id));
     h.evidence_ids.filter((id) => !evIds.has(id)).forEach((id) => removed.push(id));
     return { ...h, rank: i + 1, playbook_ids: h.playbook_ids.filter((id) => ids.has(id)), evidence_ids: h.evidence_ids.filter((id) => evIds.has(id)) };
+  });
+  data.intervention_notes = (data.intervention_notes || []).map((n) => {
+    const sup = (n.supporting_evidence_ids || []).filter((id) => evIds.has(id));
+    const con = (n.contradicting_evidence_ids || []).filter((id) => evIds.has(id));
+    [...(n.supporting_evidence_ids || []), ...(n.contradicting_evidence_ids || [])].filter((id) => !evIds.has(id)).forEach((id) => removed.push(id));
+    return { ...n, supporting_evidence_ids: sup, contradicting_evidence_ids: con };
   });
   const adjustments = [];
   const gate = economicGate(evs.find((e) => e.id === "P"));
@@ -104,7 +114,13 @@ export default async function handler(req, res) {
 
     const parts = [{ text: `<evidence>\nCASE: ${clean(caseInfo.title, 200)} (${clean(caseInfo.business_type, 30)})\nMANAGEMENT BELIEVES: ${clean(caseInfo.management_belief, 1000)}\nMANAGEMENT PROPOSES: ${clean(caseInfo.proposal, 1000)}\n\nCONFIRMED EVIDENCE:\n${evidenceText}\n\nFINANCE INPUTS (${clean(finance_inputs.horizon, 80)}): ${fiText}\n</evidence>\n\nECONOMICS (deterministic engine, authoritative):\n${describeEconomics(evs)}\n\nRETRIEVED PLAYBOOK ENTRIES (Retention Playbook v${r.version}):\n${kbText}` }];
 
-    const postCheck = (d) => (ivIds.has(d.verdict.recommended_intervention_id) && ivIds.has(d.pilot.intervention_id) ? [] : ["recommended or pilot intervention id is not one of " + [...ivIds].join(", ")]);
+    const postCheck = (d) => {
+      const errs = [];
+      if (!(ivIds.has(d.verdict.recommended_intervention_id) && ivIds.has(d.pilot.intervention_id))) errs.push("recommended or pilot intervention id is not one of " + [...ivIds].join(", "));
+      const noted = new Set(d.intervention_notes.map((n) => n.intervention_id));
+      if ([...ivIds].some((id) => !noted.has(id))) errs.push("intervention_notes must cover every intervention id");
+      return errs;
+    };
     const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 56000, temperature: 0.2, postCheck, hedgeMs: 10000 });
 
     res.status(200).json(finalize(data, r, evIds, evs, { model, attempts, ms: Date.now() - started }));
