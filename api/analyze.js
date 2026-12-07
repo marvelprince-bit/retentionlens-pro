@@ -130,7 +130,7 @@ export default async function handler(req, res) {
       if (!(ivIds.has(d.verdict.recommended_intervention_id) && ivIds.has(d.pilot.intervention_id))) errs.push("recommended or pilot intervention id is not one of " + [...ivIds].join(", "));
       return errs;
     };
-    const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 56000, temperature: 0.2, postCheck, hedgeMs: 10000 });
+    const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 56000, temperature: 0.2, postCheck, hedgeMs: 18000 });
 
     const out = finalize(data, r, evIds, evs, { model, attempts, ms: Date.now() - started });
     setCached(ck, out);
