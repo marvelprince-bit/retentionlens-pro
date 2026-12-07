@@ -22,7 +22,7 @@ RULES
    - margin_pct: contribution or gross margin percent.
    - Set source to image, csv or text when read or directly derived from those (say "derived from E3 and E1" in note). Use source "missing" with value null when absent. Use "assumed" only when a value is a conventional default you state in the note; prefer missing over assumed for margin and pool size.
 4. proposed_intervention: management's proposal from the text. kind: discount_pct for a percent discount, per_conversion_cost for a fixed amount paid on each converting customer (shipping subsidy, credit), fixed_only for one-off costs (engineering fix, staffing, process change). Fill all three cost objects: the ones that do not apply get value 0, status "stated", basis "Not applicable". For applicable costs: status "stated" if the number appears in the evidence; otherwise status "needs_input" with value null. Campaign or fixed budgets that are stated go in fixed_cost.
-5. alternatives: up to 2 different interventions that address what the evidence points at (for example removing the friction the data shows), described concretely. Their costs are rarely stated: use status "needs_input" with value null unless the evidence gives a basis, or status "illustrative" with a conservative value and a basis sentence that starts with "Illustrative estimate:" and explains the arithmetic. Never present an illustrative value as stated.
+5. alternatives: up to 2 different interventions that address what the evidence points at, described concretely. First look for a change that coincides with the drop (a price or fee increase, a carrier or supplier switch, a product, policy or software change). If there is one, the first alternative must reverse or offset that specific change (for example reverting the fee to its earlier level, with a per-order cost equal to the fee difference), and its cost must be derived from the evidence where possible. A cost figure that appears in the user text (for example an engineering or operations estimate) counts as stated, with a basis that quotes where it appears. Their costs are rarely stated: use status "needs_input" with value null unless the evidence gives a basis, or status "illustrative" with a conservative value and a basis sentence that starts with "Illustrative estimate:" and explains the arithmetic. Never present an illustrative value as stated.
 6. extraction_warnings: anything unreadable, ambiguous, inconsistent between sources, or suspicious.
 7. Plain business English. Do not use em dashes.`;
 
@@ -56,7 +56,7 @@ export default async function handler(req, res) {
     for (const iv of [data.proposed_intervention, ...data.alternatives]) {
       for (const f of ["discount_pct", "per_conversion_cost", "fixed_cost"]) {
         const c = iv[f];
-        if (c && c.status === "stated" && /illustrative|estimate/i.test(c.basis || "") && !/not applicable/i.test(c.basis || "")) c.status = "illustrative";
+        if (c && c.status === "stated" && /illustrative/i.test(c.basis || "") && !/not applicable/i.test(c.basis || "")) c.status = "illustrative";
       }
     }
     const out = { ...data, meta: { model, attempts, ms: Date.now() - started } };
