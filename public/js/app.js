@@ -334,8 +334,8 @@ function renderStudio() {
     renderStudio();
   });
   const chk = overrideCheck(state.choice, sel, classes);
-  const why = $("#stWhy").value.trim(), who = $("#stWho").value.trim();
-  $("#stWhyReq").textContent = chk.override ? "required: this departs from the system recommendation" : "recommended";
+  const why = $("#stWhy").value.trim();
+  $("#stWhyReq").textContent = chk.override ? "optional, recommended: this departs from the system recommendation" : "optional";
   $("#stGate").innerHTML = (chk.override ? `<div class="alert warn" style="margin:10px 0 0"><b>Override.</b> ${chk.reasons.map(esc).join(" ")}</div>` : "")
     + (chk.hardGate ? `<label class="ack"><input type="checkbox" id="stAck" ${state.ack ? "checked" : ""}> I acknowledge that a selected option fails the economic gate under current inputs, and accept accountability for approving it.</label>` : "");
   const ackEl = $("#stAck"); if (ackEl) ackEl.onchange = () => { state.ack = ackEl.checked; renderStudio(); };
@@ -343,8 +343,6 @@ function renderStudio() {
   const missing = [];
   if (!sel.length) missing.push("tick an option in the decision workspace");
   if (!state.choice) missing.push("choose a decision");
-  if (!who) missing.push("name the decision maker");
-  if (chk.override && why.length < 30) missing.push("write a justification of at least 30 characters");
   if (chk.hardGate && !state.ack) missing.push("acknowledge the economic gate");
   if (cf.length && (state.choice === "Approve" || state.choice === "Approve pilot")) missing.push("resolve the conflicting options");
   $("#stRecord").disabled = missing.length > 0;
@@ -356,7 +354,7 @@ function recordDecision() {
   const chk = overrideCheck(state.choice, sel, classes);
   const real = sel.filter((iv) => !iv.is_baseline);
   state.recorded = {
-    at: new Date().toISOString(), decision: state.choice, by: $("#stWho").value.trim(), justification: $("#stWhy").value.trim(),
+    at: new Date().toISOString(), decision: state.choice, by: $("#stWho").value.trim() || "Reviewer", justification: $("#stWhy").value.trim(),
     options: sel.map((iv) => ({ id: iv.id, name: iv.name, system: classes[iv.id].state, ai: classes[iv.id].ai })),
     override: chk.override, hardGate: chk.hardGate, reasons: chk.reasons,
     combined: real.length ? combineEconomics(state.fi, real, state.assump.recovery, state.assump.periods) : null,
@@ -371,7 +369,7 @@ function renderRecorded() {
   const changed = r.sig !== sig() + JSON.stringify(state.assump);
   host.innerHTML = `<div class="recd ${r.override ? "ovr" : ""}"><div><small>Decision recorded ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}</small>
     <b>${stBadge(r.decision)} ${esc(r.options.map((o) => o.name).join(" + "))}</b><span>by ${esc(r.by)}${r.override ? " · override of the system recommendation" : " · consistent with the system recommendation"}${r.hardGate ? " · economic gate acknowledged" : ""}</span>
-    ${r.justification ? `<p>${esc(r.justification)}</p>` : ""}${changed ? `<p class="cflag bad">Inputs changed after this decision was recorded. Record again to update.</p>` : ""}</div>
+    ${r.justification ? `<p>${esc(r.justification)}</p>` : r.override ? `<p class="evq">Override recorded without a stated reason.</p>` : ""}${changed ? `<p class="cflag bad">Inputs changed after this decision was recorded. Record again to update.</p>` : ""}</div>
     <button class="btn primary" type="button" id="stDl">Download decision brief (PDF)</button></div>`;
   $("#stDl").onclick = downloadReport;
 }
@@ -713,7 +711,7 @@ function buildBriefHtml() {
   const r = state.recorded;
   const decision = r ? `<div class="bk-stamp ${r.override ? "ov" : ""}"><div class="bk-l">Management decision</div><div class="bk-sv">${bkPill(r.decision)} ${esc(shorten(r.options.map((o) => o.name).join(" + "), 90))}</div>
       <div class="bk-s">By ${esc(r.by)} · ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))} · ${r.override ? "Override of the system recommendation" : "Follows the system recommendation"}${r.hardGate ? " · economic gate failure acknowledged" : ""}</div>
-      ${r.justification ? `<div class="bk-just">“${esc(shorten(r.justification, 220))}”</div>` : ""}</div>`
+      ${r.justification ? `<div class="bk-just">“${esc(shorten(r.justification, 220))}”</div>` : r.override ? `<div class="bk-just">Override recorded without a stated reason.</div>` : ""}</div>`
     : `<div class="bk-stamp pend"><div class="bk-l">Management decision</div><div class="bk-sv">Awaiting approval</div><div class="bk-s">This brief records the system recommendation. A manager approves or overrides it in the decision workspace.</div></div>`;
 
   const diff = assumptionDiff(state.orig?.fi, state.fi, state.orig?.ivs, state.interventions);
