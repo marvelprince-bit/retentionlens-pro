@@ -499,9 +499,10 @@ function updateAllocOut() {
 
 /* ---------- decide: authorization ---------- */
 const ACTIONS = [["Approve", "Approve"], ["Approve pilot", "Approve pilot"], ["Revise", "Request revision"], ["Consider", "Consider later"], ["Reject", "Reject"]];
+const ACT_ICON = { Approve: "✓", "Approve pilot": "✓", Revise: "↺", Consider: "?", Reject: "✕" };
 function renderAuth() {
   $("#authorize").innerHTML = `<h3>Authorize</h3><div id="authSum"></div>
-    <div class="acts" id="acts" role="radiogroup" aria-label="Management decision">${ACTIONS.map(([k, l]) => `<button type="button" class="act" role="radio" data-act="${esc(k)}">${esc(l)}<span class="ai"></span></button>`).join("")}</div>
+    <div class="acts" id="acts" role="radiogroup" aria-label="Management decision">${ACTIONS.map(([k, l]) => `<button type="button" class="act ${TONE[k]}" role="radio" data-act="${esc(k)}"><i aria-hidden="true">${ACT_ICON[k]}</i>${esc(l)}<span class="ai"></span></button>`).join("")}</div>
     <div class="authf"><input id="reason" data-k="reason" placeholder="Reason (at least 2 words)" aria-label="Reason for the decision"><input id="who" data-k="who" placeholder="Your name (optional)" aria-label="Decision maker"></div>
     <div id="ackBox"></div>
     <div class="go"><span class="hint" id="authHint"></span><button class="btn primary" id="record" type="button" disabled>Record decision</button></div>`;
