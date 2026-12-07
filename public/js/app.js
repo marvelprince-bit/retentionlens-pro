@@ -335,7 +335,7 @@ function renderStudio() {
   });
   const chk = overrideCheck(state.choice, sel, classes);
   const why = $("#stWhy").value.trim();
-  $("#stWhyReq").textContent = chk.override ? "optional, recommended: this departs from the system recommendation" : "optional";
+  $("#stWhyReq").textContent = chk.override ? "required, at least 2 words: this departs from the system recommendation" : "required, at least 2 words";
   $("#stGate").innerHTML = (chk.override ? `<div class="alert warn" style="margin:10px 0 0"><b>Override.</b> ${chk.reasons.map(esc).join(" ")}</div>` : "")
     + (chk.hardGate ? `<label class="ack"><input type="checkbox" id="stAck" ${state.ack ? "checked" : ""}> I acknowledge that a selected option fails the economic gate under current inputs, and accept accountability for approving it.</label>` : "");
   const ackEl = $("#stAck"); if (ackEl) ackEl.onchange = () => { state.ack = ackEl.checked; renderStudio(); };
@@ -343,6 +343,7 @@ function renderStudio() {
   const missing = [];
   if (!sel.length) missing.push("tick an option in the decision workspace");
   if (!state.choice) missing.push("choose a decision");
+  if (why.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length < 2) missing.push("write a justification of at least 2 words");
   if (chk.hardGate && !state.ack) missing.push("acknowledge the economic gate");
   if (cf.length && (state.choice === "Approve" || state.choice === "Approve pilot")) missing.push("resolve the conflicting options");
   $("#stRecord").disabled = missing.length > 0;
