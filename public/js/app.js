@@ -22,7 +22,12 @@ const FI_ROWS = [
 /* ---------- utilities ---------- */
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 2200); }
 function show(el, on) { (typeof el === "string" ? $(el) : el).classList.toggle("hidden", !on); }
-function srcTag(src, edited) { return edited ? `<span class="tag src-edited">edited</span>` : `<span class="tag src-${esc(src)}">${esc(src)}</span>`; }
+const SRC_LABEL = { image: ["From image", "Read from the uploaded artifact"], csv: ["From CSV", "Read from the attached CSV extract"], text: ["From text", "Taken from the situation or proposal you entered"], computed: ["Computed", "Calculated from other inputs"], assumed: ["Assumed", "Conventional default; verify before deciding"], missing: ["Missing", "Not found in the evidence; no value assumed"] };
+function srcTag(src, edited) {
+  if (edited) return `<span class="tag src-edited" title="Corrected by the user and treated as confirmed">User-corrected</span>`;
+  const [l, t] = SRC_LABEL[src] || [src, ""];
+  return `<span class="tag src-${esc(src)}" title="${esc(t)}">${esc(l)}</span>`;
+}
 function sig() { return JSON.stringify([state.evidence.map((e) => e.value_text), FI_ROWS.map(([k]) => state.fi[k]?.value), state.interventions.map((i) => [i.discount_pct?.value, i.per_conversion_cost?.value, i.fixed_cost?.value])]); }
 
 async function api(path, body) {
