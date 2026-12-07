@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     playbook_version: playbook.version,
     playbook_entries: playbook.entries.length
   };
-  if (req.query?.probe === process.env.RL_PROBE_TOKEN || req.query?.probe === "1") {
+  if (process.env.RL_PROBE_TOKEN && req.query?.probe === process.env.RL_PROBE_TOKEN) {
     const list = String(req.query.models || "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.5-flash-lite,gemini-2.5-flash").split(",");
     out.probe = await Promise.all(list.flatMap((m) => [probe(m, null), probe(m, "low")]));
   }
