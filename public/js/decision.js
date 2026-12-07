@@ -5,9 +5,11 @@
 // No forecast is invented here: ROI exists only when a person sets an expected recovery.
 import { evaluateIntervention, economicGate } from "./finance.js";
 
-export const STATES = ["Approve", "Approve pilot", "Revise", "Reject", "Abstain"];
+export const STATES = ["Approve", "Approve pilot", "Consider", "Revise", "Reject", "Abstain"];
+// Plain-language labels shown to people. Internal keys stay stable for records and tests.
+export const LABEL = { Approve: "Approve", "Approve pilot": "Pilot", Consider: "Consider", Revise: "Revise", Reject: "Reject", Abstain: "Insufficient evidence", Baseline: "Baseline" };
 // Higher rank = more permissive. Abstain and Reject are both non-approvals; Abstain means "cannot judge".
-const RANK = { Approve: 4, "Approve pilot": 3, Revise: 2, Reject: 1, Abstain: 0 };
+const RANK = { Approve: 5, "Approve pilot": 4, Consider: 3, Revise: 2, Reject: 1, Abstain: 0 };
 const STRENGTH = ["None", "Weak", "Moderate", "Strong"];
 
 export const DO_NOTHING = {
@@ -91,8 +93,10 @@ export function ruleCeiling({ ev, strength, insufficient, costStatus, contradict
   if (gate.ok === false) return { state: "Reject", reason: gate.reason };
   if (strength === "None" && contradicted) return { state: "Reject", reason: "The evidence contradicts this option and none supports it." };
   if (strength === "None") return { state: "Abstain", reason: "No cited evidence links this option to the problem." };
-  if (strength === "Weak") return { state: "Revise", reason: "Evidence for this option is weak; strengthen it before committing spend." };
   const share = ev.share_of_headroom;
+  if (strength === "Weak") return share !== undefined && share !== null && share > 0.6
+    ? { state: "Revise", reason: "Weak evidence and a demanding break-even: redesign the scope or cost before committing spend." }
+    : { state: "Consider", reason: "The economics can work, but the evidence is weak: investigate further before committing spend." };
   if (strength === "Strong" && costStatus === "complete" && share !== undefined && share !== null && share <= 0.3)
     return { state: "Approve", reason: "Strong evidence, confirmed costs and a low break-even bar." };
   if (share !== undefined && share !== null && share > 0.6 && strength !== "Strong") return { state: "Revise", reason: "Break-even needs over 60% of lost customers on moderate evidence." };
@@ -113,7 +117,7 @@ export function classify({ fi, iv, note, insufficient }) {
   return { state, ai, ceiling, constrained: !!ai && ai !== state, strength, ev };
 }
 
-const ORDER = { Approve: 0, "Approve pilot": 1, Revise: 2, Abstain: 3, Reject: 4, Baseline: 5 };
+const ORDER = { Approve: 0, "Approve pilot": 1, Consider: 2, Revise: 3, Abstain: 4, Reject: 5, Baseline: 6 };
 export function rank(rows) {
   return [...rows].sort((a, b) => (ORDER[a.cls.state] - ORDER[b.cls.state])
     || ((a.cls.ev?.share_of_headroom ?? 9) - (b.cls.ev?.share_of_headroom ?? 9))

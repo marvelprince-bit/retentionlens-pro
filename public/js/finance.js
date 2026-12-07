@@ -37,7 +37,21 @@ export function evaluateIntervention(fi, iv) {
   const out = { id: iv.id, name: iv.name, kind: iv.kind, is_proposed: !!iv.is_proposed, cost_status: costStatus(iv), status: "ok", notes: [] };
 
   if ([N, b, P, m].some((x) => x === null)) { out.status = "missing_base"; return out; }
+  // Reject impossible values instead of computing with them.
+  const badBase = [];
+  if (N <= 0) badBase.push("Customers targeted must be above zero.");
+  if (b < 0 || b > 100) badBase.push("Current rate must be between 0% and 100%.");
+  if (prior !== null && (prior < 0 || prior > 100)) badBase.push("Earlier rate must be between 0% and 100%.");
+  if (P <= 0) badBase.push("Revenue per customer must be above zero.");
+  if (m < 0 || m > 100) badBase.push("Margin must be between 0% and 100%.");
+  if (badBase.length) { out.status = "missing_base"; out.invalid = true; out.notes.push(...badBase); return out; }
   if (out.cost_status === "missing") { out.status = "missing_cost"; return out; }
+  const badCost = [];
+  const dv = num(iv.discount_pct?.value), cv = num(iv.per_conversion_cost?.value), fv = num(iv.fixed_cost?.value);
+  if (iv.kind === "discount_pct" && dv !== null && (dv < 0 || dv > 100)) badCost.push("Discount must be between 0% and 100%.");
+  if (iv.kind === "per_conversion_cost" && cv !== null && cv < 0) badCost.push("Cost per customer cannot be negative.");
+  if (fv !== null && fv < 0) badCost.push("Fixed cost cannot be negative.");
+  if (badCost.length) { out.status = "missing_cost"; out.invalid = true; out.notes.push(...badCost); return out; }
 
   const F = num(iv.fixed_cost?.value) || 0;
   let c = 0;

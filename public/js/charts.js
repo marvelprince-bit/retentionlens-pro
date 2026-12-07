@@ -1,7 +1,7 @@
 // SVG charts drawn only from finance-engine output. No simulated or decorative data.
 import { fmt } from "./finance.js";
 
-const C = { line: "#338ced", cost: "#e76624", gain: "#00a888", grid: "rgba(148,163,184,.16)", axis: "#8b9ab3", text: "#c9d4e5", ref: "#cbd5e1", good: "#0aac23", critical: "#dc3c3d" };
+const C = { line: "#257de0", cost: "#f47230", gain: "#0b9a8d", grid: "rgba(14,27,44,.08)", axis: "#7a8899", text: "#4a5a6e", ref: "#0e1b2c", good: "#0aac23", critical: "#dc3c3d" };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Round axis: a step of 1, 2, 2.5 or 5 x 10^k giving at most 5 intervals.
@@ -44,17 +44,17 @@ export function sensitivityChart(host, s) {
     svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(s.headroom)}" y2="${Y(s.headroom)}" stroke="${C.ref}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
     svg += `<text x="${W - m.r}" y="${Y(s.headroom) - 7}" text-anchor="end" class="lbl">All lost customers: ${fmt.int(s.headroom)}</text>`;
   }
-  if (neverFrom !== undefined && neverFrom <= xMax) svg += `<rect x="${X(neverFrom)}" y="${m.t}" width="${W - m.r - X(neverFrom)}" height="${ph}" fill="rgba(148,163,184,.07)"/><text x="${(X(neverFrom) + W - m.r) / 2}" y="${m.t + 16}" text-anchor="middle" class="ax">never pays back</text>`;
+  if (neverFrom !== undefined && neverFrom <= xMax) svg += `<rect x="${X(neverFrom)}" y="${m.t}" width="${W - m.r - X(neverFrom)}" height="${ph}" fill="rgba(14,27,44,.04)"/><text x="${(X(neverFrom) + W - m.r) / 2}" y="${m.t + 16}" text-anchor="middle" class="ax">never pays back</text>`;
   svg += `<path d="${d}" fill="none" stroke="${C.line}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   if (clippedAt !== null) svg += `<text x="${X(clippedAt) + 4}" y="${m.t + 12}" class="ax">off scale ↑</text>`;
   if (s.maxPayback !== null && s.maxPayback !== undefined) {
     const p = s.points.find((q) => q.x === s.maxPayback);
-    if (p?.y !== null && p.y <= yMax) svg += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${C.gain}" stroke="#0e1522" stroke-width="2"/>`;
+    if (p?.y !== null && p.y <= yMax) svg += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${C.gain}" stroke="#ffffff" stroke-width="2"/>`;
   }
   if (cur) {
     const cy = cur.y !== null ? Y(Math.min(cur.y, yMax)) : m.t;
     svg += `<line x1="${X(cur.x)}" x2="${X(cur.x)}" y1="${m.t}" y2="${m.t + ph}" stroke="${C.cost}" stroke-width="1.5"/>`;
-    svg += `<circle cx="${X(cur.x)}" cy="${cy}" r="5.5" fill="${C.cost}" stroke="#0e1522" stroke-width="2"/>`;
+    svg += `<circle cx="${X(cur.x)}" cy="${cy}" r="5.5" fill="${C.cost}" stroke="#ffffff" stroke-width="2"/>`;
     const right = X(cur.x) < m.l + pw * 0.62;
     svg += `<text x="${X(cur.x) + (right ? 9 : -9)}" y="${Math.max(cy - 9, m.t + 28)}" text-anchor="${right ? "start" : "end"}" class="lbl strong">Proposal ${cur.x}%: ${cur.y === null ? "never" : fmt.int(cur.y)}</text>`;
   }

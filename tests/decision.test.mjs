@@ -18,7 +18,7 @@ check("negative ROI option rejected by gate", classify({ fi: fc, iv: P, note: no
 const s2 = scenarioEconomics(fc, A1, 100, 1);
 check("positive ROI net", near(s2.net, 33000)); check("positive ROI ratio", near(s2.roi, 33000 / 29820, 1e-6));
 const c2 = classify({ fi: fc, iv: A1, note: note(["E4"], "Strong", "Approve") });
-check("weak evidence caps model's Approve to Revise", c2.state === "Revise" && c2.constrained === true && c2.strength === "Weak");
+check("weak evidence, workable economics caps model's Approve to Consider", c2.state === "Consider" && c2.constrained === true && c2.strength === "Weak");
 
 // 3. Strength label is bounded by citations; contradiction lowers it
 check("strength capped by citations", boundedStrength(note(["E1"], "Strong")) === "Weak");

@@ -1,27 +1,34 @@
 [
-  {
-    "id": "freshcrate",
-    "label": "FreshCrate · Subscription",
-    "title": "FreshCrate meal kits",
-    "image": "samples/freshcrate.jpg",
-    "csv": "samples/freshcrate_deliveries.csv",
-    "situation": "Monthly retention in our at-risk cohort of 6,000 subscribers fell from 86% in August to 71% in November. Marketing believes subscribers are getting price sensitive as grocery inflation bites. Operations notes that reverting the Southwest zone to our previous carrier, PrimeHaul, would cost about $7 more per subscriber per month.",
-    "proposal": "Give all 6,000 at-risk subscribers 20% off next month's boxes, supported by a $2,500 email and SMS campaign."
-  },
-  {
-    "id": "roastcraft",
-    "label": "RoastCraft · E-commerce",
-    "title": "RoastCraft Direct coffee",
-    "image": "samples/roastcraft.jpg",
-    "situation": "Repeat purchase among first-time buyers fell from 17.5% to 9.0% this quarter. Marketing thinks customers forgot our brand after their first order.",
-    "proposal": "Send a 20% off win-back coupon to all 4,800 first-time buyers, with a $1,200 email and SMS campaign budget."
-  },
-  {
-    "id": "ledgerloop",
-    "label": "LedgerLoop · B2B SaaS",
-    "title": "LedgerLoop AP automation",
-    "image": "samples/ledgerloop.jpg",
-    "situation": "45 mid-market accounts renew between January and March 2027 and the renewal forecast has dropped from our usual 88% to 62%. Account management believes Q1 budget cuts are driving the risk. Engineering estimates the QuickBooks sync hotfix plus a re-onboarding program for affected accounts at about $18,000 in total.",
-    "proposal": "Offer a 15% renewal discount to all 45 accounts to protect the quarter."
-  }
+ {
+  "id": "freshcrate",
+  "label": "FreshCrate \u00b7 Subscription",
+  "title": "FreshCrate meal kits",
+  "image": "samples/freshcrate.jpg",
+  "csv": "samples/freshcrate_deliveries.csv",
+  "situation": "Monthly retention in our at-risk cohort of 6,000 subscribers fell from 86% in August to 71% in November. Marketing believes subscribers are getting price sensitive as grocery inflation bites. Operations notes that reverting the Southwest zone to our previous carrier, PrimeHaul, would cost about $7 more per subscriber per month.",
+  "proposal": "Give all 6,000 at-risk subscribers 20% off next month's boxes, supported by a $2,500 email and SMS campaign."
+ },
+ {
+  "id": "roastcraft",
+  "label": "RoastCraft \u00b7 E-commerce",
+  "title": "RoastCraft Direct coffee",
+  "image": "samples/roastcraft.jpg",
+  "situation": "Repeat purchase among first-time buyers fell from 17.5% to 9.0% this quarter. Marketing thinks customers forgot our brand after their first order.",
+  "proposal": "Send a 20% off win-back coupon to all 4,800 first-time buyers, with a $1,200 email and SMS campaign budget."
+ },
+ {
+  "id": "ledgerloop",
+  "label": "LedgerLoop \u00b7 B2B SaaS",
+  "title": "LedgerLoop AP automation",
+  "image": "samples/ledgerloop.jpg",
+  "situation": "45 mid-market accounts renew between January and March 2027 and the renewal forecast has dropped from our usual 88% to 62%. Account management believes Q1 budget cuts are driving the risk. Engineering estimates the QuickBooks sync hotfix plus a re-onboarding program for affected accounts at about $18,000 in total.",
+  "proposal": "Offer a 15% renewal discount to all 45 accounts to protect the quarter."
+ },
+ {
+  "id": "pulsefit",
+  "label": "PulseFit \u00b7 Fitness",
+  "title": "PulseFit gyms",
+  "situation": "Cancellations feel higher than usual this winter. Front desk staff say members complain about crowding at peak hours. We do not have the cancellation numbers or member counts to hand yet.",
+  "proposal": "Offer every member three months at 50% off to stop them leaving."
+ }
 ]

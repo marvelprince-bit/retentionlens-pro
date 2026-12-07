@@ -3,260 +3,180 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RetentionLens Pro | Retention Spend Decision Intelligence</title>
-<meta name="description" content="RetentionLens Pro checks whether a customer retention intervention is worth funding: evidence, cited playbook causes, break-even economics and a pilot you can run.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322d3ee'/%3E%3Ccircle cx='15' cy='15' r='7' fill='none' stroke='%2304111d' stroke-width='3'/%3E%3Cpath d='M20 20l6 6' stroke='%2304111d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>RetentionLens Pro | Decision infrastructure for profitable retention</title>
+<meta name="description" content="Know if a retention fix pays back before you fund it. Evidence in, priced alternatives out, human-authorized decisions with a pilot to prove them.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ccircle cx='15' cy='15' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M20 20l6 6' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header class="top">
-  <div class="container">
-    <div class="brand"><div class="logo">RL</div><div>RetentionLens Pro<small>Retention spend decision intelligence</small></div></div>
-    <nav class="links">
-      <button class="btn ghost sm" data-open="howDrawer">Methodology</button>
-      <button class="btn ghost sm" data-open="kbDrawer">Knowledge base</button>
-      <button class="btn sm ghost" id="presentBtn" type="button" aria-pressed="false">Presentation view</button>
-      <button class="btn sm" id="newCase">New evaluation</button>
+  <div class="wrap topin">
+    <a class="brand" href="#" id="home"><span class="logo" aria-hidden="true">RL</span>RetentionLens Pro</a>
+    <nav class="stepper" aria-label="Workflow">
+      <a href="#s-input" data-stage="s-input"><b>1</b>Input</a>
+      <a href="#s-eval" data-stage="s-eval" class="off"><b>2</b>Evaluate</a>
+      <a href="#s-decide" data-stage="s-decide" class="off"><b>3</b>Decide</a>
+      <a href="#s-validate" data-stage="s-validate" class="off"><b>4</b>Validate</a>
     </nav>
+    <div class="menu">
+      <button class="btn ghost sm" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false">More</button>
+      <div class="menupop" id="menuPop" role="menu">
+        <button role="menuitem" type="button" data-open="howDrawer">Methodology</button>
+        <button role="menuitem" type="button" data-open="kbDrawer">Knowledge base</button>
+        <button role="menuitem" type="button" data-open="fbDrawer">Give feedback</button>
+        <button role="menuitem" type="button" id="newCase">New evaluation</button>
+      </div>
+    </div>
   </div>
 </header>
 
-<main class="container">
-  <section class="hero">
-    <div>
-      <div class="eyebrow">Decide before you discount</div>
-      <h1>Know if a retention fix <span class="grad">pays back</span> before you fund it.</h1>
-      <p class="lead">Submit the evidence behind a retention problem and the spend management has proposed. RetentionLens Pro extracts the figures, tests the stated cause against a governed knowledge base, prices each option at the margin, and issues a decision record with a controlled pilot.</p>
+<main>
+  <section class="hero wrap" id="landing">
+    <div class="herotext">
+      <h1>Know if a retention fix pays back <span>before you fund it.</span></h1>
+      <p>Upload the evidence, name the fix. Get priced alternatives and a decision you can defend.</p>
+      <div class="cta"><button class="btn primary lg" id="startBtn" type="button">Start evaluation</button><button class="btn lg" id="demoBtn" type="button">Try demo</button></div>
     </div>
-    <div class="preview float" aria-hidden="true">
-      <div class="pv-h"><span>Example decision</span><span>Meal kit subscription</span></div>
-      <div class="pv-row"><div class="t">20% off for 6,000 subscribers <span class="pill r">Reject</span></div><div class="pv-sub">Pays $204,480 to subscribers who would stay anyway</div><div class="meter"><i class="bad" style="width:100%"></i><span class="cap"></span><span class="over">8x the lost base</span></div></div>
-      <div class="pv-row"><div class="t">Revert the Southwest carrier <span class="pill g">Pilot</span></div><div class="pv-sub">Needs 428 of 900 lost subscribers back</div><div class="meter"><i class="good" style="width:31.6%"></i><span class="cap"></span></div></div>
-      <div class="pv-row" style="display:flex;justify-content:space-between;align-items:center"><span class="pv-sub" style="margin:0">Cause: late deliveries after a carrier switch</span><span class="pill k">KB-03</span></div>
-    </div>
-    <div class="steps">
-      <div class="step"><b>1</b><div><strong>Submit evidence</strong>Dashboard exports, cohort charts, customer tickets or CSV extracts.</div></div>
-      <div class="step"><b>2</b><div><strong>State the proposal</strong>The stated cause and the intervention awaiting approval, with its budget.</div></div>
-      <div class="step"><b>3</b><div><strong>Receive a decision record</strong>Verdict, margin economics, cited drivers and a pilot design with a holdout.</div></div>
-    </div>
+    <figure class="heroviz" aria-label="Example result from the FreshCrate demo case">
+      <figcaption>Demo result · meal kit subscription</figcaption>
+      <div class="hv-row"><span>20% off for 6,000 subscribers</span><em class="pill r">Reject</em></div>
+      <div class="hv-bar"><i class="r" style="width:100%"></i><u style="left:11.8%"></u></div>
+      <div class="hv-sub">Needs 7,187 customers back. Only 900 were lost.</div>
+      <div class="hv-row"><span>Revert the Southwest carrier</span><em class="pill g">Pilot</em></div>
+      <div class="hv-bar"><i class="g" style="width:5.6%"></i><u style="left:11.8%"></u></div>
+      <div class="hv-sub">Needs 428 of 900 back · $29,820 at risk</div>
+    </figure>
   </section>
 
-  <section class="card" id="intakeCard" aria-labelledby="intakeTitle">
-    <h2 id="intakeTitle"><span class="sec-num">01</span> Decision request</h2>
-    <p class="hint">Start from a demo workspace or submit your own evidence.</p>
-    <div class="samples" id="samples" role="group" aria-label="Sample cases"></div>
-    <div class="intake">
-      <div>
-        <label class="f" for="fileInput">Evidence artifact <span class="privacy">PNG, JPG or WEBP</span></label>
+  <section class="stage wrap" id="s-input" aria-labelledby="t-input">
+    <div class="sh"><h2 id="t-input"><b>1</b>Input</h2>
+      <div class="demos" id="samples" role="group" aria-label="Demo cases"><span class="dl">Demo cases <span class="tip" tabindex="0" data-tip="Synthetic business scenarios for demonstration. Every result is computed live.">synthetic</span></span></div></div>
+    <div class="card inputs">
+      <div class="col">
+        <label class="f" for="fileInput">Evidence</label>
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload or paste an evidence image">
-          <div id="dropEmpty">Drop a dashboard or ticket export here,<br>browse, or paste from the clipboard.</div>
+          <div id="dropEmpty"><b>Drop a dashboard screenshot</b><span>or click to browse · paste works too</span></div>
           <img id="preview" class="hidden" alt="Uploaded evidence preview">
           <button class="btn sm rm hidden" id="rmImg" type="button">Remove</button>
         </div>
         <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" class="hidden">
-        <div class="filebar">
-          <button class="btn sm" id="csvBtn" type="button">Attach CSV extract</button>
-          <span id="csvName">No CSV attached</span>
-          <button class="btn sm ghost hidden" id="rmCsv" type="button">Remove CSV</button>
-        </div>
+        <div class="filebar"><button class="btn sm ghost" id="csvBtn" type="button">+ CSV data</button><span id="csvName" class="muted"></span><button class="btn sm ghost hidden" id="rmCsv" type="button">Remove</button></div>
         <input type="file" id="csvInput" accept=".csv,text/csv" class="hidden">
-        <div class="csvprev hidden" id="csvPrev"></div>
       </div>
-      <div>
-        <label class="f" for="situation">Situation and stated cause</label>
-        <textarea id="situation" placeholder="What changed, over what period, and what management believes is driving it."></textarea>
-        <label class="f" for="proposal" style="margin-top:12px">Proposed intervention</label>
-        <textarea id="proposal" style="min-height:70px" placeholder="The action awaiting approval: offer, audience, size and budget."></textarea>
-        <div class="row" style="margin-top:12px;justify-content:space-between">
-          <span class="privacy">Inputs are processed in memory for this evaluation and are not retained.</span>
-          <button class="btn primary" id="evaluate" type="button">Run evaluation</button>
-        </div>
+      <div class="col">
+        <label class="f" for="situation">Business context</label>
+        <textarea id="situation" rows="4" placeholder="What changed, and what management thinks is causing it."></textarea>
+        <label class="f" for="proposal">Proposed intervention</label>
+        <textarea id="proposal" rows="2" placeholder="The fix awaiting approval: offer, audience, budget."></textarea>
+        <details class="adv"><summary>Advanced assumptions</summary>
+          <div class="advgrid">
+            <label>Budget <span class="u">$</span><input id="aBudget" class="num" inputmode="decimal" placeholder="none"></label>
+            <label>Minimum ROI <span class="u">%</span><input id="aMinRoi" class="num" inputmode="decimal" placeholder="none"></label>
+            <label><span class="tip" tabindex="0" data-tip="Share of lost customers you expect an option to win back. A planning assumption, never evidence: it changes profit and ROI, not the recommendation.">Expected recovery</span> <span class="u">% of lost</span><input id="aRecovery" class="num" inputmode="decimal" value="50"></label>
+            <label>Effect lasts <span class="u" id="periodUnit">periods</span><input id="aPeriods" class="num" inputmode="numeric" value="1"></label>
+          </div>
+        </details>
+        <div class="go"><span class="muted sm">Processed in memory, not stored.</span><button class="btn primary" id="evaluate" type="button">Evaluate</button></div>
       </div>
     </div>
+    <div class="progress" id="progress" aria-live="polite"><div class="pbar"><i id="pfill"></i></div><span id="plabel">Reading evidence</span><span class="muted" id="elapsed"></span></div>
     <div id="inputError" class="alert err hidden" role="alert"></div>
+    <div id="runError" class="alert err hidden" role="alert"></div>
   </section>
 
-  <section class="card progress" id="progress" aria-live="polite">
-    <h2><span class="sec-num">..</span> Evaluation in progress <span class="privacy" id="elapsed"></span></h2>
-    <div class="pipe">
-    <div class="pstep" data-p="read"><span class="dot"></span>Extracting evidence</div>
-    <div class="pstep" data-p="econ"><span class="dot"></span>Pricing options at the margin</div>
-    <div class="pstep" data-p="kb"><span class="dot"></span>Retrieving knowledge base entries</div>
-    <div class="pstep" data-p="judge"><span class="dot"></span>Assessing drivers and counter-case</div>
-    </div>
-  </section>
-
-  <div id="runError" class="alert err hidden" role="alert"></div>
-  <div id="savedNote" class="alert info hidden"></div>
-
-  <section id="results" aria-live="polite">
-    <nav class="rnav" id="rnav" aria-label="Result sections">
-      <a href="#verdictCard" data-sec="verdictCard">Decision</a>
-      <a href="#wsCard" data-sec="wsCard">Options</a>
-      <a href="#ecoCard" data-sec="ecoCard">Scenarios</a>
-      <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Drivers</a>
-      <a href="#pilotCard" data-sec="pilotCard" class="needs-analysis">Pilot</a>
-      <a href="#studioCard" data-sec="studioCard" class="needs-analysis">Decide</a>
-      <a href="#evCard" data-sec="evCard">Details</a>
-    </nav>
-    <div class="stale" id="stale">
-      <span><b>Inputs changed after this evaluation.</b> Economics are current. Verdict, drivers and pilot reflect the prior inputs.</span>
-      <button class="btn warn sm" id="reassess" type="button">Re-run evaluation</button>
-    </div>
-
-    <section class="card verdict" id="verdictCard" aria-labelledby="vh">
-      <div class="vstatus" id="vstatus"></div>
-      <div>
-        <div class="eyebrow" id="vcase"></div>
-        <div class="vhead" id="vh"></div>
-        <div class="vrec" id="vrec"></div>
-        <p class="vreason" id="vreason"></p>
-        <div id="vadj"></div>
-        <div class="vact needs-analysis">
-          <button class="btn primary" id="printBrief" type="button">Download report (PDF)</button>
-          <button class="btn ghost" id="copyBrief" type="button">Copy summary</button>
-        </div>
-      </div>
-    </section>
-
-    <div class="kpis" id="kpis"></div>
-
-    <div id="insufficient" class="alert warn hidden"></div>
-    <div id="injection" class="alert warn hidden"></div>
-
-    <section class="card" id="wsCard" aria-labelledby="wsTitle">
-      <h2 id="wsTitle"><span class="sec-num">02</span> Decision workspace</h2>
-      <p class="hint">Every option, including doing nothing, ranked by the system recommendation. Recovery rates are your assumptions; they change ROI, never the evidence or the recommendation.</p>
-      <div class="wsbar"><span class="legend" aria-label="Recommendation key"><span class="lk">Key</span><span class="lg"><i class="d d-ap"></i>Approve</span><span class="lg"><i class="d d-pi"></i>Approve pilot</span><span class="lg"><i class="d d-rv"></i>Revise</span><span class="lg"><i class="d d-rj"></i>Reject</span><span class="lg"><i class="d d-ab"></i>Abstain</span></span>
-        <label class="hz">Effect lasts <input type="number" id="periods" min="1" max="36" step="1" value="1" aria-label="Number of periods the effect lasts"> <span id="periodUnit">period</span></label></div>
-      <div class="ws" id="ws"></div>
-    </section>
-
-    <section class="card" id="ecoCard" aria-labelledby="ecoTitle">
-      <h2 id="ecoTitle"><span class="sec-num">03</span> Scenario analysis</h2>
-      <p class="hint">Deterministic calculation, independent of the language model. Adjust any control and every figure recomputes instantly.</p>
-      <div class="gloss">
-        <span class="tip" tabindex="0" data-tip="Money paid to customers who would have stayed or bought anyway. A blanket discount pays them too.">Leakage</span>
-        <span class="tip" tabindex="0" data-tip="Total money the option puts at risk: leakage plus any fixed cost such as a campaign or a fix.">Spend at risk</span>
-        <span class="tip" tabindex="0" data-tip="How many extra customers the option must win back just to earn its cost back in margin.">Break-even</span>
-        <span class="tip" tabindex="0" data-tip="Customers lost since the earlier healthy rate. If break-even needs more than this, the option cannot pay back.">Lost customers</span>
-        <span class="tip" tabindex="0" data-tip="A random group that does not get the intervention, so the pilot measures the real effect, not what would have happened anyway.">Holdout</span>
-      </div>
-      <div id="diffBox"></div>
-      <div class="whatif" id="whatif"></div>
-      <div class="meters hidden" id="meters"></div>
-      <div class="charts2" id="chartsRow">
-        <figure class="chartcard" id="sensCard"><figcaption>Break-even by discount level <span>Proposal, computed at every whole percent</span></figcaption><div id="sensChart" class="chost"></div></figure>
-        <figure class="chartcard" id="wfCard"><figcaption>Exposure against recoverable margin <span id="wfSub">Proposal</span></figcaption><div id="wfChart" class="chost"></div></figure>
-      </div>
-      <details class="more" style="margin-top:14px"><summary>Show calculation detail and edit costs</summary>
-      <div class="tablewrap" style="margin-top:10px"><table class="t" id="ecoTable"></table></div></details>
-      <div id="ecoNotes"></div>
-    </section>
-
-
-    <section class="card needs-analysis" id="hypCard" aria-labelledby="hypTitle">
-      <h2 id="hypTitle"><span class="sec-num">04</span> Drivers and counter-case</h2>
-      <p class="hint">Ranked hypotheses with cited evidence. Causality is established by the pilot.</p>
-      <div id="hyps"></div>
-      <div id="againstCard"><label class="f" style="margin-top:14px">Counter-case to the proposal</label><ul class="clean" id="against"></ul></div>
-    </section>
-
-
-    <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
-      <h2 id="piTitle"><span class="sec-num">05</span> Pilot design</h2>
-      <div id="pilotViz"></div>
-      <div class="pilot" id="pilot"></div>
-    </section>
-
-    <section class="card needs-analysis" id="studioCard" aria-labelledby="stTitle">
-      <h2 id="stTitle"><span class="sec-num">06</span> Management decision</h2>
-      <p class="hint">The system advises; management decides. Select options in the workspace, choose a decision and record it. Departing from the recommendation requires a written justification.</p>
-      <div class="studio">
-        <div>
-          <label class="f">Selected options</label>
-          <div id="stSel" class="stsel"></div>
-          <div id="stCombo"></div>
-        </div>
-        <div>
-          <label class="f">Decision</label>
-          <div class="stdec" id="stDec" role="radiogroup" aria-label="Management decision"></div>
-          <div class="strow"><label class="f" for="stWho">Decision maker <span class="privacy">optional</span></label><input id="stWho" class="edit wide" placeholder="Name and role (optional)"></div>
-          <label class="f" for="stWhy" style="margin-top:10px">Justification <span class="privacy" id="stWhyReq"></span></label>
-          <textarea id="stWhy" style="min-height:76px" placeholder="Why this decision? At least 2 words."></textarea>
-          <div id="stGate"></div>
-          <div class="row" style="margin-top:12px;justify-content:space-between"><span class="privacy" id="stHint"></span><button class="btn primary" id="stRecord" type="button" disabled>Record decision</button></div>
-        </div>
-      </div>
-      <div id="stDone"></div>
-    </section>
-
-    <section class="card" id="evCard" aria-labelledby="evTitle">
-      <details class="more" id="evDetails"><summary><span class="sec-num">07</span> Evidence and sources <span class="evq" id="evCount"></span></summary>
-      <p class="hint" style="margin-top:10px">Each figure carries its source. Corrected figures are treated as confirmed inputs.</p>
+  <div id="results">
+    <section class="stage wrap" id="s-eval" aria-labelledby="t-eval">
+      <div class="sh"><h2 id="t-eval"><b>2</b>Evaluate</h2><span class="case" id="caseTitle"></span></div>
+      <div id="savedNote" class="alert info hidden"></div>
+      <div class="stale" id="stale"><span>Inputs changed. Numbers are live; the AI assessment reflects the earlier inputs.</span><button class="btn sm" id="reassess" type="button">Re-run AI</button></div>
+      <div id="flags"></div>
+      <div class="card verdict" id="verdict"></div>
+      <div class="kpis" id="kpis"></div>
       <div class="grid2">
-        <div>
-          <label class="f">Model inputs</label>
-          <div class="tablewrap"><table class="t" id="fiTable"></table></div>
-        </div>
-        <div>
-          <label class="f">Extracted evidence</label>
-          <div class="tablewrap"><table class="t" id="evTable"></table></div>
-        </div>
+        <figure class="card chart"><figcaption>Can each option pay back? <span class="tip" tabindex="0" data-tip="Extra customers each option must win back to cover its cost. The dashed line is every customer lost: a bar past it can never pay back.">?</span></figcaption><div id="paybackChart"></div></figure>
+        <figure class="card chart"><figcaption>Profit range <span class="tip" tabindex="0" data-tip="Net profit if recovery comes in at half, at, or one and a half times your expected recovery. Your assumption, not evidence.">?</span></figcaption><div id="rangeChart"></div></figure>
       </div>
-      <div id="extractWarn"></div>
-      </details>
+      <details class="card more" id="whyBox"><summary>Why <span class="muted" id="whySum"></span></summary><div id="why"></div></details>
+      <details class="card more" id="auditBox"><summary>Audit <span class="muted">evidence, knowledge base, calculations</span></summary><div id="audit"></div></details>
     </section>
 
-    <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
-      <details class="more"><summary><span class="sec-num">08</span> Knowledge base retrieval</summary>
-      <p class="hint" id="kbHint" style="margin-top:10px"></p>
-      <div id="kbList"></div></details>
+    <section class="stage wrap" id="s-decide" aria-labelledby="t-decide">
+      <div class="sh"><h2 id="t-decide"><b>3</b>Decide</h2><span class="sim">Simulated decision · no real spend</span></div>
+      <div class="card">
+        <div class="tbar"><button class="btn sm ghost" id="selElig" type="button">Select eligible</button><button class="btn sm ghost" id="selClear" type="button">Clear</button><button class="btn sm ghost" id="resetAll" type="button">Reset assumptions</button><span class="muted sm" id="selCount"></span></div>
+        <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
+      </div>
+      <div class="grid2 decide">
+        <div class="card" id="alloc"></div>
+        <div class="card" id="authorize"></div>
+      </div>
+      <div id="receipt"></div>
     </section>
 
-
-
-    <section class="card needs-analysis" aria-labelledby="fbTitle">
-      <h2 id="fbTitle"><span class="sec-num">09</span> Pilot program feedback</h2>
-      <p class="hint">Rate the decision value of this evaluation. Responses are stored on this device during the pilot and can be exported for the program owner.</p>
-      <div class="row">
-        <div class="stars" id="stars" role="radiogroup" aria-label="Usefulness rating"></div>
-        <span class="privacy" id="fbCount"></span>
+    <section class="stage wrap" id="s-validate" aria-labelledby="t-val">
+      <div class="sh"><h2 id="t-val"><b>4</b>Validate</h2></div>
+      <div class="grid2">
+        <div class="card" id="pilot"></div>
+        <div class="card" id="outcome"></div>
       </div>
-      <textarea id="fbText" style="margin-top:10px;min-height:70px" placeholder="Accuracy issues, missing inputs, or what would change your decision."></textarea>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" id="fbSave" type="button">Submit rating</button>
-        <button class="btn ghost" id="fbCopy" type="button">Export responses</button>
-      </div>
+      <p class="meta" id="meta"></p>
     </section>
-
-    <div class="meta needs-analysis" id="meta"></div>
-  </section>
+  </div>
 </main>
 
 <div class="drawer" id="howDrawer" role="dialog" aria-modal="true" aria-labelledby="howT"><div class="panel">
-  <div class="row" style="justify-content:space-between"><h3 id="howT">Methodology</h3><button class="btn sm" data-close>Close</button></div>
-  <ol>
-    <li><b>Extract.</b> The AI model reads the image, CSV and text and lists every relevant figure with its source. It does not judge anything at this stage.</li>
-    <li><b>You confirm.</b> Every figure is editable. Edited figures are treated as confirmed facts.</li>
-    <li><b>Compute.</b> Deterministic code calculates, for each option: cost per converting customer, leakage to customers who would convert anyway, spend at risk, break-even extra customers, the share of lost customers that break-even requires, and the pilot sample size needed to detect that lift (two-proportion test, alpha 0.05, power 0.80). The language model never calculates these numbers.</li>
-    <li><b>Retrieve.</b> The case is matched against the versioned Retention Playbook using semantic embeddings blended with keyword signals. The top five entries are passed to the model, with their scores shown.</li>
-    <li><b>Judge.</b> The AI model ranks hypotheses, citing evidence and retrieved playbook ids only, builds the case against the proposal and designs a pilot. Citations that do not exist are removed automatically.</li>
-    <li><b>Check.</b> An economic rule overrides an Approve verdict when the proposal cannot break even or needs more customers than were lost.</li>
+  <div class="dh"><h3 id="howT">Methodology</h3><button class="btn sm ghost" data-close type="button">Close</button></div>
+  <p class="principle">AI interprets. Mathematics evaluates. Management authorizes. Experiments prove.</p>
+  <ol class="steps">
+    <li><b>Extract.</b> The AI reads images, CSVs and text and lists each figure with its source. No judgments.</li>
+    <li><b>Price.</b> Code computes cost per converting customer, leakage, investment, break-even and pilot size for every option. The AI never calculates these.</li>
+    <li><b>Retrieve.</b> The case is matched to the versioned knowledge base (semantic plus keyword ranking). Only retrieved entries can be cited.</li>
+    <li><b>Challenge.</b> The AI ranks causes with citations, builds the case against the proposal and assesses each option. Unsupported citations are removed.</li>
+    <li><b>Gate.</b> Rules cap the AI: an option that cannot break even is rejected; weak evidence cannot be approved; missing inputs mean insufficient evidence.</li>
+    <li><b>Decide.</b> Management selects and authorizes. Disagreeing with the system needs a reason; approving an option that fails the economic gate needs an explicit acknowledgment.</li>
+    <li><b>Prove.</b> A holdout pilot tests causality. Observed results are compared with the forecast and the break-even threshold.</li>
   </ol>
-  <h3>Formulas</h3>
-  <p class="evq">Cost per conversion c = price x discount (or the stated per-customer cost). Leakage = baseline conversions x c. Spend at risk = leakage + fixed cost. Break-even extra conversions = spend at risk / (price x margin - c).</p>
-  <h3>Limits</h3>
-  <p class="evq">Observational evidence shows association, not cause; that is why every verdict ends in a controlled pilot. Costs that are not in your evidence are shown as needing input or as clearly labeled illustrative estimates.</p>
+  <h4>Formulas</h4>
+  <table class="ft">
+    <tr><td>Cost per converting customer</td><td>c = price × discount, or the stated per-customer cost</td></tr>
+    <tr><td>Leakage</td><td>baseline conversions × c (paid to customers who would stay anyway)</td></tr>
+    <tr><td>Investment</td><td>leakage × periods + fixed cost</td></tr>
+    <tr><td>Break-even</td><td>investment ÷ (price × margin − c)</td></tr>
+    <tr><td>Customers lost</td><td>pool × (earlier rate − current rate)</td></tr>
+    <tr><td>Net profit</td><td>recovered × (price × margin − c) × periods − investment</td></tr>
+    <tr><td>Combined options</td><td>costs add; per-customer costs stack; recovery capped at customers lost</td></tr>
+    <tr><td>Pilot size</td><td>two-proportion test, alpha 0.05, power 0.80</td></tr>
+    <tr><td>Outcome</td><td>pooled z-test on the lift; Scale only if significant and at or above break-even</td></tr>
+  </table>
+  <h4>Decision states</h4>
+  <table class="ft">
+    <tr><td>Approve</td><td>Strong evidence, confirmed cost, low break-even bar</td></tr>
+    <tr><td>Pilot</td><td>Promising but unproven: test against a holdout</td></tr>
+    <tr><td>Consider</td><td>Economics can work, evidence is weak: investigate first</td></tr>
+    <tr><td>Revise</td><td>Needs a change in scope, cost or design</td></tr>
+    <tr><td>Reject</td><td>Cannot pay back, or the evidence contradicts it</td></tr>
+    <tr><td>Insufficient evidence</td><td>Inputs missing: no value is assumed</td></tr>
+  </table>
+  <h4>Limits</h4>
+  <p class="muted">Observational evidence shows association, not cause. Expected recovery is a planning assumption. Combined options assume overlapping customers; interaction effects are unknown.</p>
 </div></div>
 
 <div class="drawer" id="kbDrawer" role="dialog" aria-modal="true" aria-labelledby="kbT"><div class="panel">
-  <div class="row" style="justify-content:space-between"><h3 id="kbT">Retention knowledge base</h3><button class="btn sm" data-close>Close</button></div>
+  <div class="dh"><h3 id="kbT">Knowledge base</h3><button class="btn sm ghost" data-close type="button">Close</button></div>
   <div id="kbAll"></div>
 </div></div>
 
-<footer class="foot container"><span>RetentionLens Pro v1.2</span><span>Knowledge base v1.0 · 14 entries</span><span>Inputs processed in memory, not retained</span><span>Economics computed deterministically</span></footer>
+<div class="drawer" id="fbDrawer" role="dialog" aria-modal="true" aria-labelledby="fbT"><div class="panel">
+  <div class="dh"><h3 id="fbT">Stakeholder feedback</h3><button class="btn sm ghost" data-close type="button">Close</button></div>
+  <p class="muted sm">Rate 1 (poor) to 5 (excellent). Saved on this device only.</p>
+  <div id="fbForm"></div>
+  <label class="f" for="fbLimits">Limitations you noticed</label><textarea id="fbLimits" rows="2"></textarea>
+  <label class="f" for="fbImprove">Suggested improvements</label><textarea id="fbImprove" rows="2"></textarea>
+  <div class="go"><span class="muted sm" id="fbCount"></span><span><button class="btn sm ghost" id="fbExport" type="button">Export CSV</button> <button class="btn sm primary" id="fbSave" type="button">Submit</button></span></div>
+</div></div>
+
+<footer class="foot wrap"><span>RetentionLens Pro v2.0 · decision infrastructure for profitable retention</span><span id="footKb">Knowledge base</span></footer>
 <div class="toast" id="toast" role="status"></div>
 <div id="brief" aria-hidden="true"></div>
 <script src="vendor/html2pdf.bundle.min.js" defer></script>

@@ -58,5 +58,20 @@ check("waterfall exposure", near(wf.exposure, 206980));
 check("waterfall recoverable", near(wf.recoverable, 900 * 28.8));
 check("waterfall gap", near(wf.gap, 900 * 28.8 - 206980));
 
+// Invalid and edge inputs are rejected or handled, never computed into nonsense.
+const F = (o) => Object.fromEntries(Object.entries({ target_pool: 6000, baseline_rate: 71, prior_rate: 86, value_per_conversion: 240, margin_pct: 32, ...o }).map(([k, v]) => [k, { value: v }]));
+const PC = (c, f = 0) => ({ id: "X", kind: "per_conversion_cost", per_conversion_cost: { value: c, status: "stated" }, fixed_cost: { value: f, status: "stated" } });
+check("negative pool rejected", evaluateIntervention(F({ target_pool: -100 }), PC(7)).status === "missing_base");
+check("rate above 100% rejected", evaluateIntervention(F({ baseline_rate: 140 }), PC(7)).status === "missing_base");
+check("negative margin rejected", evaluateIntervention(F({ margin_pct: -5 }), PC(7)).status === "missing_base");
+check("zero revenue rejected", evaluateIntervention(F({ value_per_conversion: 0 }), PC(7)).status === "missing_base");
+check("negative per-customer cost rejected", evaluateIntervention(F({}), PC(-7)).status === "missing_cost");
+check("negative fixed cost rejected", evaluateIntervention(F({}), PC(7, -100)).status === "missing_cost");
+check("discount above 100% rejected", evaluateIntervention(F({}), { id: "D", kind: "discount_pct", discount_pct: { value: 150, status: "stated" }, fixed_cost: { value: 0, status: "stated" } }).status === "missing_cost");
+const z0 = evaluateIntervention(F({}), PC(0, 0));
+check("zero cost: break-even 0, nothing at risk", z0.status === "ok" && z0.break_even === 0 && z0.spend_at_risk === 0);
+const zm = evaluateIntervention(F({ margin_pct: 0 }), PC(0, 1000));
+check("zero margin: can never break even", zm.status === "cannot_break_even");
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
