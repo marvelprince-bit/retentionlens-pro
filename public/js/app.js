@@ -378,7 +378,7 @@ function renderVerdict() {
   const ins = a.insufficient_evidence;
   show("#insufficient", ins);
   if (ins) $("#insufficient").innerHTML = `<b>Insufficient evidence for a reliable assessment.</b> Provide the following to proceed:<ul class="clean">${a.sharpening_questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
-  const inj = state.extract?.instructions_in_evidence || [];
+  const inj = (state.extract?.instructions_in_evidence || []).filter((x) => typeof x === "string" && x.trim().length > 2 && !/^\s*((none|n\/?a|nil|null|nothing)\b[^a-z]*(detected|found|present|identified)?|no\b[a-z ]{0,40}\b(detected|found|present|identified))[.\s]*$/i.test(x.trim()));
   show("#injection", inj.length > 0);
   if (inj.length) $("#injection").innerHTML = `<b>Embedded instructions detected and ignored.</b> The submitted material contained text attempting to direct the evaluation, for example: "${esc(inj[0].slice(0, 140))}". It was treated as evidence only.`;
 }
