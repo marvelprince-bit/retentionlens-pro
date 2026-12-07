@@ -103,9 +103,9 @@ with sync_playwright() as p:
     d.value.save_as('/tmp/v4_out.json'); O=json.load(open('/tmp/v4_out.json'))
     check("outcome JSON linked to latest decision", O['linked_decision_id'] and O['linked_decision_id']!=J['decision_id'] and O['outcome']['verdict']=='Scale' and not O['example_numbers'])
     pg.click('#oExample'); pg.wait_for_timeout(150)
-    check("example numbers clearly labeled", 'not real results' in txt('#oRes'))
+    check("example numbers fill the form without running", pg.input_value('#outcome [data-o="nT"]')!='' and 'Scale' not in txt('#oRes'))
     pg.click('#oRun'); pg.wait_for_timeout(150)
-    check("example validated on click, still labeled", 'not real results' in txt('#oRes') and 'Scale' in txt('#oRes'))
+    check("example validated on click", 'Scale' in txt('#oRes'))
     with pg.expect_download(timeout=40000) as d: pg.click('#dlPdf')
     d.value.save_as('/tmp/v4_brief2.pdf')
     # drawers

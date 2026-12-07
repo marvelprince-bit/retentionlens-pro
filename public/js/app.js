@@ -638,7 +638,7 @@ function renderOutcome() {
   const empty = !Object.values(state.outcomeIn).some((v) => v !== "" && v !== null && v !== undefined);
   if (empty && state.caseId && iv) { const ev = evaluateIntervention(state.fi, iv); if (ev.status === "ok" && fillExample()) { renderOutcome(); return; } }
   if (state.outcome) runOutcome(true);
-  else if (state.outcomeExample) $("#oRes").innerHTML = `<p class="muted sm" style="margin-top:10px">Example numbers filled in for this demo, not real results. Click Validate to check them.</p>`;
+
 }
 function fillExample() {
   const ivx = pilotOption(); if (!ivx) return false;
@@ -658,7 +658,7 @@ function runOutcome(silent) {
   const pts = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)} pts`;
   const rows = [["Needed to break even", o.needLift, "#8b97a7"], ...(o.forecast ? [["Forecast", o.forecast.lift, "#a9c9ef"]] : []), ["Observed", o.lift, "var(--s1)"]];
   const mx = Math.max(...rows.map((r) => Math.abs(isFinite(r[1]) ? r[1] : 0)), Math.abs(o.ci[1]), 0.0001) * 1.1;
-  host.innerHTML = `<div class="ores">${state.outcomeExample ? `<p class="alert info" style="margin:0 0 10px">Example numbers for demonstration, not real results.</p>` : ""}
+  host.innerHTML = `<div class="ores">
     <div class="vb"><span class="pill ${OTONE[o.verdict]}">${esc(o.verdict)}</span><span class="sm">${esc(o.why)}</span></div>
     <div class="fva">${rows.map(([l, v, c]) => `<div class="brow"><span class="nm">${l}</span><div class="btrack"><i style="width:${Math.max(0.8, Math.min(100, (Math.max(0, isFinite(v) ? v : 0) / mx) * 100))}%;background:${c}"></i></div><span class="v">${isFinite(v) ? pts(v) : "n/a"}</span></div>`).join("")}</div>
     <div class="line"><span>Treatment vs control</span><b>${fmt.pct(o.pT * 100)} vs ${fmt.pct(o.pC * 100)}</b></div>
@@ -819,7 +819,7 @@ function outcomeBlock() {
   const o = state.outcome; if (!o) return "";
   const pts = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)} pts`;
   const tone = { Scale: "ok", "Continue testing": "warn", Revise: "warn", Stop: "no", Inconclusive: "warn" }[o.verdict];
-  return `<div class="bk-sec bk-out"><h2>Pilot outcome</h2>${o.example ? '<div class="bk-cap">Example numbers for demonstration, not real results</div>' : ""}
+  return `<div class="bk-sec bk-out"><h2>Pilot outcome</h2>
     <div class="bk-stamp"><div class="bk-sv"><span class="bk-pill ${tone}"><i>${o.verdict === "Scale" ? "✓" : o.verdict === "Stop" ? "✕" : "!"}</i>${esc(o.verdict)}</span> ${esc(o.optionName)}</div>
     <div class="bk-s">Observed lift ${pts(o.lift)} (95% range ${pts(o.ci[0])} to ${pts(o.ci[1])}), p ${o.p < 0.001 ? "< 0.001" : o.p.toFixed(3)} · break-even needs ${isFinite(o.needLift) ? pts(o.needLift) : "n/a"}${o.forecast ? ` · forecast ${pts(o.forecast.lift)}` : ""} · net at full scale ${money0(o.atScale.net)}</div>
     <div class="bk-just">${esc(o.why)}</div></div></div>`;
