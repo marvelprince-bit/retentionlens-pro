@@ -1,5 +1,5 @@
 // Stage 1: read the uploaded evidence and structure it. No judgments here.
-import { generateJson } from "../lib/gemini.js";
+import { generateJson } from "../lib/llm.js";
 import { EXTRACT_SCHEMA } from "../lib/schemas.js";
 import { guard, failure, clean } from "../lib/guard.js";
 import { mockExtract } from "../lib/mock.js";

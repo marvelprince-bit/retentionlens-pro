@@ -1,5 +1,5 @@
 // Stage 2: retrieve playbook entries, then reason over confirmed evidence and engine-computed economics.
-import { generateJson } from "../lib/gemini.js";
+import { generateJson } from "../lib/llm.js";
 import { ANALYZE_SCHEMA } from "../lib/schemas.js";
 import { retrieve } from "../lib/retrieval.js";
 import { guard, failure, clean } from "../lib/guard.js";

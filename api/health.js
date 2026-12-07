@@ -1,4 +1,4 @@
-import { models } from "../lib/gemini.js";
+import { models, chain, embedProvider } from "../lib/llm.js";
 import { playbook } from "../lib/retrieval.js";
 
 async function probe(model, thinking) {
@@ -23,7 +23,9 @@ export const config = { maxDuration: 60 };
 export default async function handler(req, res) {
   const out = {
     ok: true,
-    key_configured: Boolean(process.env.GEMINI_API_KEY),
+    key_configured: chain().length > 0,
+    providers: [...new Set(chain().map((c) => c.provider))],
+    embeddings: embedProvider(),
     models: models(),
     persistent_rate_limit: Boolean(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL),
     playbook_version: playbook.version,

@@ -238,11 +238,11 @@
 <div class="drawer" id="howDrawer" role="dialog" aria-modal="true" aria-labelledby="howT"><div class="panel">
   <div class="row" style="justify-content:space-between"><h3 id="howT">Methodology</h3><button class="btn sm" data-close>Close</button></div>
   <ol>
-    <li><b>Extract.</b> Gemini reads the image, CSV and text and lists every relevant figure with its source. It does not judge anything at this stage.</li>
+    <li><b>Extract.</b> The AI model reads the image, CSV and text and lists every relevant figure with its source. It does not judge anything at this stage.</li>
     <li><b>You confirm.</b> Every figure is editable. Edited figures are treated as confirmed facts.</li>
     <li><b>Compute.</b> Deterministic code calculates, for each option: cost per converting customer, leakage to customers who would convert anyway, spend at risk, break-even extra customers, the share of lost customers that break-even requires, and the pilot sample size needed to detect that lift (two-proportion test, alpha 0.05, power 0.80). The language model never calculates these numbers.</li>
     <li><b>Retrieve.</b> The case is matched against the versioned Retention Playbook using semantic embeddings blended with keyword signals. The top five entries are passed to the model, with their scores shown.</li>
-    <li><b>Judge.</b> Gemini ranks hypotheses, citing evidence and retrieved playbook ids only, builds the case against the proposal and designs a pilot. Citations that do not exist are removed automatically.</li>
+    <li><b>Judge.</b> The AI model ranks hypotheses, citing evidence and retrieved playbook ids only, builds the case against the proposal and designs a pilot. Citations that do not exist are removed automatically.</li>
     <li><b>Check.</b> An economic rule overrides an Approve verdict when the proposal cannot break even or needs more customers than were lost.</li>
   </ol>
   <h3>Formulas</h3>
