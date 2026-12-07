@@ -19,7 +19,7 @@ TASKS
 1. hypotheses: up to 4 ranked causes. Each is a hypothesis, never a proven cause; observational data cannot establish causality, the pilot is the test. Each must cite evidence_ids from the evidence list and playbook_ids from the retrieved entries (use an empty list if no entry fits). confidence High only when several independent pieces of evidence agree. would_change_my_mind names the specific evidence that would lower this hypothesis.
 2. case_against_proposal: 2 to 4 concrete points against management's proposal, using the evidence and the engine numbers (for example discount leakage to customers who would have bought anyway).
 3. intervention_notes: one per intervention id (P, A1, A2 as present).
-4. verdict: proposal_status is Approve, Test first or Reject for management's proposal. recommended_intervention_id is the intervention to pilot. headline is one short sentence a CFO would understand. reason cites the decisive evidence and economics.
+4. verdict: proposal_status is Approve, Test first or Reject for management's proposal. If the engine shows the proposal CANNOT BREAK EVEN, needs over 100% conversion, or needs more customers than were lost, proposal_status must be Reject, even when evidence is thin; ask for missing evidence about the alternatives instead. recommended_intervention_id is the intervention to pilot. headline is one short sentence a CFO would understand. reason cites the decisive evidence and economics.
 5. Choosing the recommendation: among options that address your top hypothesis, prefer the one with the lowest break-even burden (smallest share of lost customers needed, then lowest spend at risk) unless specific evidence makes it unworkable; if you choose a costlier option, say exactly why in verdict.reason. Never recommend an option whose economics are incomplete without saying which input is missing.
 6. pilot for the recommended intervention: treatment, randomized holdout, primary business metric, one guardrail metric, duration, a scale rule tied to the engine's break-even figures, and a stop rule. If the engine gives a sample size per arm, use it.
 7. If the evidence cannot support a diagnosis (for example no numbers and no specific complaints), set insufficient_evidence true, give 2 or 3 sharpening_questions, keep hypotheses to at most 2 with Low confidence, and set proposal_status to Test first.
@@ -61,9 +61,9 @@ export function finalize(data, r, evIds, evs, meta) {
   });
   const adjustments = [];
   const gate = economicGate(evs.find((e) => e.id === "P"));
-  if (data.verdict.proposal_status === "Approve" && gate.ok === false) {
+  if (gate.ok === false && data.verdict.proposal_status !== "Reject") {
+    adjustments.push(`Economic check set the verdict to Reject (model proposed ${data.verdict.proposal_status}): ${gate.reason}`);
     data.verdict.proposal_status = "Reject";
-    adjustments.push(`Economic check changed the verdict from Approve to Reject: ${gate.reason}`);
   } else if (data.verdict.proposal_status === "Approve" && gate.ok === null) {
     data.verdict.proposal_status = "Test first";
     adjustments.push(`Economic check changed the verdict from Approve to Test first: ${gate.reason}`);
