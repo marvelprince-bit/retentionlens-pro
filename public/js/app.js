@@ -643,78 +643,92 @@ function briefData() {
   const a = state.analysis, evs = evaluateAll(state.fi, state.interventions);
   return { a, evs, stale: sig() !== state.analyzedSig };
 }
+const shorten = (t, n) => {
+  t = String(t || "").replace(/\s+/g, " ").trim(); if (t.length <= n) return t;
+  const cut = t.slice(0, n);
+  const dot = cut.lastIndexOf(". "); if (dot > n * 0.5) return cut.slice(0, dot + 1);
+  const br = Math.max(cut.lastIndexOf("; "), cut.lastIndexOf(", ")); if (br > n * 0.5) return cut.slice(0, br) + ".";
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "") + "...";
+};
+const STATE_ICON = { "Approve": ["ok", "✓"], "Approve pilot": ["ok", "✓"], "Revise": ["warn", "!"], "Reject": ["no", "✕"], "Abstain": ["warn", "?"] };
+function bkPill(st) { const [c, i] = STATE_ICON[st] || ["warn", "•"]; return `<span class="bk-pill ${c}"><i>${i}</i>${esc(st)}</span>`; }
 function buildBriefHtml() {
   const { a, evs, stale } = briefData(); const v = a.verdict; const p = a.pilot;
+  const classes = classesNow();
   const P = evs.find((e) => e.id === "P"); const R = evs.find((e) => e.id === v.recommended_intervention_id);
   const h1 = a.hypotheses[0];
   const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  const pst = classesNow().P?.state || v.proposal_status;
-  const cls = pst === "Approve" || pst === "Approve pilot" ? "ok" : pst === "Reject" ? "no" : "tf";
-  const be = (e) => !e ? "n/a" : e.status === "ok" ? fmt.int(e.break_even_rounded) : e.status === "cannot_break_even" ? "Never" : "Input required";
-  const kpi = (l, val, sub) => `<td><div class="bk-l">${esc(l)}</div><div class="bk-v">${esc(val)}</div><div class="bk-s">${esc(sub)}</div></td>`;
-  const ecoRows = evs.map((e) => `<tr${e.id === v.recommended_intervention_id ? ' class="rec"' : ""}><td><b>${esc(e.name)}</b><br><span class="bk-s">${e.is_proposed ? "Management proposal" : e.id === v.recommended_intervention_id ? "Recommended" : "Alternative"}</span></td>
-    <td class="n">${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.spend_at_risk) : "Input required"}</td>
-    <td class="n">${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.leakage) : ""}</td>
-    <td class="n">${be(e)}</td>
-    <td class="n">${e.share_of_headroom != null ? fmt.ratio(e.share_of_headroom) : "n/a"}</td>
-    <td>${esc(e.feasibility || "")}${e.cost_status === "illustrative" ? " (illustrative cost)" : ""}</td></tr>`).join("");
-  const inputs = FI_ROWS.map(([k, label, unit]) => { const f = state.fi[k] || {}; const val = f.value == null ? "Missing" : unit === "$" ? fmt.money(f.value) : unit === "%" ? `${f.value}%` : fmt.int(f.value); return `<tr><td>${esc(label)}</td><td class="n">${esc(val)}</td><td>${f.edited ? "User-corrected" : esc((SRC_LABEL[f.source] || [f.source || "Missing"])[0])}</td></tr>`; }).join("");
-  const sizeTxt = R?.pilot ? `${fmt.int(R.pilot.n_per_arm)} per arm (alpha 0.05, power 0.80)` : "Not computable from current inputs";
-  return `<div class="bk">
-  <div class="bk-top"><div><div class="bk-brand">RetentionLens Pro</div><div class="bk-doc">Retention Decision Record</div></div><div class="bk-meta">${esc(date)}<br>Knowledge base v${esc(a.retrieval.version)}</div></div>
-  <h1>${esc(state.caseInfo.title)}</h1>
-  ${stale ? '<div class="bk-warn">Inputs were edited after this evaluation. Re-run before relying on the verdict.</div>' : ""}
-  <div class="bk-dec ${cls}"><div class="bk-stat"><span>Proposal · system recommendation</span>${esc(classesNow().P?.state || v.proposal_status)}</div><div><div class="bk-head">${esc(v.headline)}</div><div class="bk-rec">Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b></div><div class="bk-reason">${esc(v.reason)}</div></div></div>
-  <table class="bk-kpi"><tr>
-    ${kpi("Proposal exposure", P && P.spend_at_risk != null ? fmt.money(P.spend_at_risk) : "Input required", P && P.leakage != null ? `${fmt.money(P.leakage)} leakage to customers who would convert anyway` : "")}
-    ${kpi("Proposal break-even", be(P), P?.headroom != null ? `customers required, against ${fmt.int(P.headroom)} lost` : "incremental customers required")}
-    ${kpi("Recommended break-even", be(R), R?.share_of_headroom != null ? `${fmt.ratio(R.share_of_headroom)} of lost customers` : "")}
-    ${kpi("Primary driver", h1 ? h1.confidence + " confidence" : "Insufficient evidence", h1 ? h1.cause : "")}
-  </tr></table>
-  ${briefDecisionSections()}
-  <div class="bk-cols"><div>
-  <h2>Driver assessment</h2><ol>${a.hypotheses.map((h) => `<li><b>${esc(h.cause)}</b> <span class="bk-s">(${esc(h.confidence)}; evidence ${esc(h.evidence_ids.join(", ") || "none")}; ${esc(h.playbook_ids.join(", ") || "no knowledge base match")})</span><br>${esc(h.reasoning)}</li>`).join("")}</ol>
-  </div><div>
-  <h2>Counter-case to the proposal</h2><ul>${a.case_against_proposal.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-  </div></div>
-  <div class="bk-sec"><h2>Pilot design</h2>
-  <table class="bk-t"><tr><th style="width:22%">Intervention</th><td>${esc(ivName(p.intervention_id))}</td><th style="width:16%">Duration</th><td>${p.duration_days} days</td></tr>
-  <tr><th>Treatment</th><td>${esc(p.treatment)}</td><th>Holdout</th><td>${esc(p.holdout)}</td></tr>
-  <tr><th>Primary metric</th><td>${esc(p.primary_metric)}</td><th>Guardrail</th><td>${esc(p.guardrail_metric)}</td></tr>
-  <tr><th>Sample size</th><td colspan="3">${esc(sizeTxt)}</td></tr>
-  <tr><th>Scale rule</th><td colspan="3">${esc(p.scale_rule)}</td></tr><tr><th>Stop rule</th><td colspan="3">${esc(p.stop_rule)}</td></tr></table></div>
-  <div class="bk-sec"><h2>Model inputs and sources</h2>
-  <table class="bk-t bk-half"><tr><th>Input</th><th>Value</th><th>Source</th></tr>${inputs}</table></div>
-  <div class="bk-foot">Economics are computed deterministically from the inputs shown. Drivers are hypotheses supported by cited evidence; causality is established by the pilot. Extraction ${esc(state.extract?.meta?.model || "n/a")}, assessment ${esc(a.meta?.model || "n/a")}.</div>
-  </div>`;
-}
-function briefDecisionSections() {
-  const classes = classesNow(); const T = state.assump.periods;
-  const rows = rank(allOptions().map((iv) => ({ iv, cls: classes[iv.id] }))).map(({ iv, cls }) => {
-    const sc = iv.is_baseline ? null : scenarioEconomics(state.fi, iv, state.assump.recovery[iv.id], T);
-    const ev = sc?.ev;
-    return `<tr><td><b>${esc(iv.name)}</b></td><td>${esc(cls.state)}${cls.constrained ? ` (model: ${esc(cls.ai)})` : ""}</td><td>${esc(cls.strength || (iv.is_baseline ? "n/a" : "None"))}</td>
-      <td class="n">${iv.is_baseline ? "$0" : ev && ev.spend_at_risk !== undefined ? fmt.money(T > 1 ? ev.leakage * T + ev.fixed_cost : ev.spend_at_risk) : "Input required"}</td>
-      <td class="n">${iv.is_baseline ? "0" : ev?.status === "ok" ? fmt.int(ev.break_even_rounded) : ev?.status === "cannot_break_even" ? "Never" : "Input required"}</td>
-      <td class="n">${state.assump.recovery[iv.id] !== undefined ? state.assump.recovery[iv.id] + "%" : iv.is_baseline ? "" : "not set"}</td>
-      <td class="n">${iv.is_baseline ? "$0" : sc?.status === "ok" ? fmt.money(sc.net) : ""}</td><td class="n">${sc?.status === "ok" ? fmtRoi(sc.roi) : ""}</td></tr>`;
+  const pst = classes.P?.state || v.proposal_status;
+  const [cls, icon] = STATE_ICON[pst] || ["warn", "!"];
+  const hasEco = (e) => e && (e.status === "ok" || e.status === "cannot_break_even");
+  const lost = evs.find((e) => e.headroom !== undefined)?.headroom;
+  const tile = (l, val, sub) => `<div class="bk-tile"><div class="bk-l">${esc(l)}</div><div class="bk-v">${esc(val)}</div><div class="bk-s">${esc(sub)}</div></div>`;
+
+  // Chart 1: customers needed to break even vs customers lost
+  const opts = evs.filter((e) => !e.is_baseline);
+  const beMax = Math.max(lost || 0, ...opts.filter((e) => e.status === "ok").map((e) => e.break_even_rounded)) * 1.08 || 1;
+  const pct = (x) => Math.max(0.6, Math.min(100, (x / beMax) * 100));
+  const chart1 = opts.map((e) => {
+    const st = classes[e.id]?.state;
+    let bar = "", verdict = "";
+    if (e.status === "ok") {
+      const pays = lost === undefined ? null : e.break_even_rounded <= lost;
+      bar = `<div class="bk-bar b1" style="width:${pct(e.break_even_rounded)}%"></div>`;
+      verdict = `<b>${fmt.int(e.break_even_rounded)}</b> ${pays === null ? "" : pays ? '<span class="bk-mk ok">✓</span> can pay back' : '<span class="bk-mk no">✕</span> cannot pay back'}`;
+    } else if (e.status === "cannot_break_even") verdict = '<span class="bk-mk no">✕</span> never pays back';
+    else verdict = "cost input needed";
+    return `<div class="bk-row"><div class="bk-lab"><b>${esc(shorten(e.name, 46))}</b><span>${e.is_proposed ? "Management proposal" : "Alternative"} · ${bkPill(st || "Abstain")}</span></div>
+      <div class="bk-track">${bar}${lost !== undefined ? `<div class="bk-ref" style="left:${pct(lost)}%"></div>` : ""}</div><div class="bk-val">${verdict}</div></div>`;
   }).join("");
+  const refNote = lost !== undefined ? `<div class="bk-key"><span class="bk-refkey"></span> Customers lost: ${fmt.int(Math.round(lost))}. This is the most any option can win back, so a bar past this line cannot pay for itself.</div>` : "";
+
+  // Why: top driver and its key evidence
+  const cited = (h1?.evidence_ids || []).map((id) => state.evidence.find((x) => x.id === id)).filter(Boolean);
+  const why = String(h1?.reasoning || "");
+  const quoted = (x) => { const t = String(x.value_text || "").trim(); return t.length > 0 && t.length <= 14 && why.includes(t) ? 2 : 0; };
+  const recNote = (a.intervention_notes || []).find((n) => n.intervention_id === v.recommended_intervention_id);
+  const backs = new Set(recNote?.supporting_evidence_ids || []);
+  const score = (x) => (backs.has(x.id) ? 3 : 0) + quoted(x) + (String(x.value_text).length <= 14 ? 1 : 0);
+  const pick = cited.map((x, i) => ({ x, i, sc: score(x) })).sort((p1, p2) => p2.sc - p1.sc || p1.i - p2.i).slice(0, 4).sort((p1, p2) => p1.i - p2.i).map((o) => o.x);
+  const evChips = pick.map((x) => `<div class="bk-chip"><div class="bk-cv${String(x.value_text).length > 12 ? " sm" : ""}">${esc(shorten(x.value_text, 30))}</div><div class="bk-cl">${esc(shorten(x.label, 52))}</div></div>`).join("");
+  const counter = a.case_against_proposal[0] ? shorten(a.case_against_proposal[0], 200) : "";
+
+  // Pilot as four steps
+  const steps = [["Test", ivName(p.intervention_id), shorten(p.treatment, 70)], ["Compare with", "Holdout group", shorten(p.holdout, 70)], ["Measure", shorten(p.primary_metric, 60), "Guardrail: " + shorten(p.guardrail_metric, 60)], ["Run for", `${p.duration_days} days`, R?.pilot ? `${fmt.int(R.pilot.n_per_arm)} customers per group` : ""]];
+  const pilot = steps.map(([k, t, s], i) => `<div class="bk-step"><div class="bk-n">${i + 1}</div><div class="bk-l">${esc(k)}</div><div class="bk-st">${esc(shorten(t, 60))}</div><div class="bk-s">${esc(s)}</div></div>`).join("");
+
+  const r = state.recorded;
+  const decision = r ? `<div class="bk-stamp ${r.override ? "ov" : ""}"><div class="bk-l">Management decision</div><div class="bk-sv">${bkPill(r.decision)} ${esc(shorten(r.options.map((o) => o.name).join(" + "), 90))}</div>
+      <div class="bk-s">By ${esc(r.by)} · ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))} · ${r.override ? "Override of the system recommendation" : "Follows the system recommendation"}${r.hardGate ? " · economic gate failure acknowledged" : ""}</div>
+      ${r.override && r.justification ? `<div class="bk-just">“${esc(shorten(r.justification, 220))}”</div>` : ""}</div>`
+    : `<div class="bk-stamp pend"><div class="bk-l">Management decision</div><div class="bk-sv">Awaiting approval</div><div class="bk-s">This brief records the system recommendation. A manager approves or overrides it in the decision workspace.</div></div>`;
+
   const diff = assumptionDiff(state.orig?.fi, state.fi, state.orig?.ivs, state.interventions);
   const recs = Object.entries(state.assump.recovery);
-  const assumptions = (diff.length || recs.length || T > 1) ? `<table class="bk-t"><tr><th>Assumption</th><th>Extracted</th><th>Used</th></tr>${diff.map((r) => `<tr><td>${esc(r.item)}</td><td>${esc(r.from ?? "missing")}</td><td>${esc(r.to ?? "cleared")}</td></tr>`).join("")}${recs.map(([id, v]) => `<tr><td>${esc(ivName(id))}: expected recovery</td><td>not in evidence</td><td>${v}% of lost customers</td></tr>`).join("")}${T > 1 ? `<tr><td>Effect duration</td><td>1</td><td>${T} ${esc(state.periodUnit || "period")}s</td></tr>` : ""}</table>` : `<p>All figures as extracted from the evidence; no assumptions modified.</p>`;
-  const r = state.recorded;
-  const dec = r ? `<table class="bk-t"><tr><th style="width:24%">Decision</th><td><b>${esc(r.decision)}</b>: ${esc(r.options.map((o) => o.name).join(" + "))}</td></tr>
-    <tr><th>Decision maker</th><td>${esc(r.by)} · ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}</td></tr>
-    <tr><th>System recommendation</th><td>${esc(r.options.map((o) => `${o.name}: ${o.system}`).join("; "))}</td></tr>
-    <tr><th>Override</th><td>${r.override ? `Yes. ${esc(r.reasons.join(" "))}` : "No. Consistent with the system recommendation."}${r.hardGate ? " Economic gate failure acknowledged by the decision maker." : ""}</td></tr>
-    <tr><th>Justification</th><td>${esc(r.justification || "None provided")}</td></tr></table>`
-    : `<p>No management decision has been recorded. This document records the system recommendation only.</p>`;
-  return `<div class="bk-sec"><h2>Alternatives evaluated</h2><table class="bk-t"><tr><th>Option</th><th>Recommendation</th><th>Evidence</th><th>Spend at risk</th><th>Break-even</th><th>Assumed recovery</th><th>Net profit</th><th>ROI</th></tr>${rows}</table>
-    <p class="bk-s" style="margin-top:4px">Recommendations combine model assessment with fixed economic and evidence rules. Net profit and ROI appear only where a recovery rate was assumed by the user.</p></div>
-    <div class="bk-sec"><h2>Assumptions</h2>${assumptions}</div>
-    <div class="bk-sec"><h2>Management decision</h2>${dec}</div>`;
-}
+  const adj = [...diff.map((d) => `${d.item}: ${d.from ?? "missing"} → ${d.to ?? "cleared"}`), ...recs.map(([id, x]) => `${ivName(id)}: assumed recovery ${x}%`)];
 
+  return `<div class="bk">
+  <div class="bk-top"><div><span class="bk-brand">RetentionLens Pro</span><span class="bk-doc">Decision Brief</span></div><div class="bk-meta">${esc(date)}</div></div>
+  <h1>${esc(state.caseInfo.title)}</h1>
+  ${stale ? '<div class="bk-warn">! Inputs changed after this evaluation. Re-run before relying on the verdict.</div>' : ""}
+  <div class="bk-ban ${cls}"><div class="bk-ic">${icon}</div><div class="bk-bt"><div class="bk-l">Management proposal</div><div class="bk-big">${esc(pst)}</div></div>
+    <div class="bk-bh"><div class="bk-head">${esc(shorten(v.headline, 140))}</div><div class="bk-rec">Recommended instead: <b>${esc(ivName(v.recommended_intervention_id))}</b></div></div></div>
+  <div class="bk-tiles">
+    ${tile("Money at risk", hasEco(P) ? fmt.money(P.spend_at_risk) : "Input needed", "if the proposal goes ahead")}
+    ${tile("Wasted on loyal customers", hasEco(P) ? fmt.money(P.leakage) : "n/a", "discount paid to customers who would stay anyway")}
+    ${tile("Proposal break-even", P?.status === "ok" ? fmt.int(P.break_even_rounded) : P?.status === "cannot_break_even" ? "Never" : "n/a", lost !== undefined ? `extra customers needed; only ${fmt.int(Math.round(lost))} were lost` : "extra customers needed")}
+    ${tile("Recommended break-even", R?.status === "ok" ? fmt.int(R.break_even_rounded) : "n/a", R?.share_of_headroom != null ? `extra customers, ${fmt.ratio(R.share_of_headroom)} of those lost` : "extra customers needed")}
+  </div>
+  <div class="bk-sec"><h2>Can each option pay for itself?</h2><div class="bk-cap">Extra customers each option must win back to cover its cost</div>${chart1}${refNote}</div>
+  <div class="bk-sec"><h2>What is really driving the drop</h2>${h1 ? `<div class="bk-cause">${esc(shorten(h1.cause, 150))} <span class="bk-conf">${esc(h1.confidence)} confidence</span></div><div class="bk-chips">${evChips}</div>` : "<p>Evidence is insufficient to name a driver.</p>"}
+    ${counter ? `<div class="bk-why"><span class="bk-mk no">✕</span> <b>Why not the proposal:</b> ${esc(counter)}</div>` : ""}</div>
+  <div class="bk-sec"><h2>Recommended pilot</h2><div class="bk-steps">${pilot}</div>
+    <div class="bk-rules"><div><span class="bk-mk ok">✓</span> <b>Scale if</b> ${esc(shorten(p.scale_rule, 150))}</div><div><span class="bk-mk no">✕</span> <b>Stop if</b> ${esc(shorten(p.stop_rule, 150))}</div></div></div>
+  <div class="bk-sec">${decision}</div>
+  ${adj.length ? `<div class="bk-adj"><b>Adjusted by the user:</b> ${esc(adj.join(" · "))}</div>` : ""}
+  <div class="bk-foot">Figures calculated from the inputs shown · Drivers cited to evidence · The pilot confirms cause and effect · Knowledge base v${esc(a.retrieval.version)}</div>
+  </div>`;
+}
 function briefText() {
   const { a, evs } = briefData(); const v = a.verdict; const p = a.pilot;
   const L = [`RETENTION DECISION BRIEF: ${state.caseInfo.title}`, ``, `Proposal, system recommendation: ${classesNow().P?.state || v.proposal_status}. ${v.headline}`, `Recommended pilot: ${ivName(v.recommended_intervention_id)}. ${v.reason}`, ``, `ECONOMICS`];
@@ -728,7 +742,7 @@ function briefText() {
 
 async function downloadReport() {
   const btn = $("#printBrief"); if (btn.disabled) return;
-  const name = `RetentionLens Decision Record - ${(state.caseInfo?.title || "Evaluation").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60)}.pdf`;
+  const name = `RetentionLens Decision Brief - ${(state.caseInfo?.title || "Evaluation").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60)}.pdf`;
   const html = buildBriefHtml();
   if (!window.html2pdf) { $("#brief").innerHTML = html; window.print(); return; }
   btn.disabled = true; const label = btn.textContent; btn.textContent = "Preparing PDF...";
@@ -736,11 +750,11 @@ async function downloadReport() {
   try {
     window.scrollTo(0, 0);
     await window.html2pdf().set({
-      margin: [0.45, 0.45, 0.5, 0.45], filename: name,
+      margin: [0.4, 0.45, 0.4, 0.45], filename: name,
       image: { type: "jpeg", quality: 0.96 },
       html2canvas: { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, scrollX: 0, scrollY: 0 },
       jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
-      pagebreak: { mode: ["css", "legacy"], avoid: [".bk-sec", ".bk-dec", ".bk-kpi", "tr", "li"] }
+      pagebreak: { mode: ["css", "legacy"], avoid: [".bk-sec", ".bk-ban", ".bk-tiles", ".bk-row", ".bk-stamp"] }
     }).from(`<div class="bk-wrap">${html}</div>`, "string").save();
     toast("Report downloaded");
   } catch (e) { toast("PDF export failed. Opening print instead."); $("#brief").innerHTML = html; window.print(); }
