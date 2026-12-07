@@ -19,6 +19,7 @@ RULES
    - target_pool: number of customers the proposed intervention would reach.
    - baseline_rate: percent of that pool expected to buy, renew or stay in the horizon WITHOUT the intervention (the current rate).
    - prior_rate: the earlier healthy rate if shown (for example last quarter), else null.
+   - Churn is the opposite of retention. If the evidence gives churn or cancellation rates instead of retention or renewal rates, convert them: baseline_rate = 100 minus the current churn rate, prior_rate = 100 minus the earlier churn rate, and say "derived: 100 minus churn of X%" in the note.
    - value_per_conversion: revenue from one converting customer in the horizon (average order value for one order, or annual contract value for a renewal).
    - margin_pct: contribution or gross margin percent.
    - Set source to image, csv or text when read or directly derived from those (say "derived from E3 and E1" in note). Use source "missing" with value null when absent. Use "assumed" only when a value is a conventional default you state in the note; prefer missing over assumed for margin and pool size.
