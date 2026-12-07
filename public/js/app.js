@@ -374,6 +374,11 @@ function onCostEdit(e) {
   const iv = state.interventions.find((x) => x.id === e.target.dataset.iv); const f = e.target.dataset.cost;
   const v = parseNum(e.target.value);
   iv[f] = { value: v, status: v === null ? "needs_input" : "stated", basis: v === null ? "Needs input" : "Entered by user" };
+  if (f === "discount_pct" && v !== null) {
+    const re = /\d+(\.\d+)?\s?%/;
+    if (re.test(iv.name)) iv.name = iv.name.replace(re, `${v}%`);
+    if (iv.description && re.test(iv.description)) iv.description = iv.description.replace(re, `${v}%`);
+  }
   const pos = e.target.selectionStart, id = e.target.dataset.iv + f;
   afterEdit();
   const again = $(`#ecoTable input[data-iv="${iv.id}"][data-cost="${f}"]`); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch { /* number-like inputs */ } }
