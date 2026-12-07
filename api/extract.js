@@ -47,6 +47,13 @@ export default async function handler(req, res) {
     data.proposed_intervention.id = "P";
     data.proposed_intervention.is_proposed = true;
     data.alternatives = data.alternatives.slice(0, 2).map((a, i) => ({ ...a, id: `A${i + 1}`, is_proposed: false }));
+    // Integrity guard: a cost the model itself describes as illustrative can never count as stated.
+    for (const iv of [data.proposed_intervention, ...data.alternatives]) {
+      for (const f of ["discount_pct", "per_conversion_cost", "fixed_cost"]) {
+        const c = iv[f];
+        if (c && c.status === "stated" && /illustrative|estimate/i.test(c.basis || "") && !/not applicable/i.test(c.basis || "")) c.status = "illustrative";
+      }
+    }
     res.status(200).json({ ...data, meta: { model, attempts, ms: Date.now() - started } });
   } catch (e) {
     failure(res, e);

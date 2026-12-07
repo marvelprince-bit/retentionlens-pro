@@ -84,11 +84,12 @@ export function conflicts(ivs) {
 }
 
 // Ceiling the rules allow, independent of the model and of any ROI assumption.
-export function ruleCeiling({ ev, strength, insufficient, costStatus }) {
+export function ruleCeiling({ ev, strength, insufficient, costStatus, contradicted = false }) {
   if (insufficient) return { state: "Abstain", reason: "The evidence is insufficient for any judgment." };
   if (!ev || ev.status === "missing_base" || ev.status === "missing_cost") return { state: "Abstain", reason: "Required inputs are missing; no value is assumed." };
   const gate = economicGate(ev);
   if (gate.ok === false) return { state: "Reject", reason: gate.reason };
+  if (strength === "None" && contradicted) return { state: "Reject", reason: "The evidence contradicts this option and none supports it." };
   if (strength === "None") return { state: "Abstain", reason: "No cited evidence links this option to the problem." };
   if (strength === "Weak") return { state: "Revise", reason: "Evidence for this option is weak; strengthen it before committing spend." };
   const share = ev.share_of_headroom;
@@ -103,11 +104,13 @@ export function classify({ fi, iv, note, insufficient }) {
   if (iv.is_baseline) return { state: "Baseline", ai: null, ceiling: null, constrained: false, strength: null };
   const ev = evaluateIntervention(fi, iv);
   const strength = boundedStrength(note);
-  const ceiling = ruleCeiling({ ev, strength, insufficient, costStatus: ev.cost_status });
+  const contradicted = (note?.contradicting_evidence_ids || []).length > 0 && (note?.supporting_evidence_ids || []).length === 0;
+  const ceiling = ruleCeiling({ ev, strength, insufficient, costStatus: ev.cost_status, contradicted });
   const ai = STATES.includes(note?.recommended_state) ? note.recommended_state : null;
   let state = ceiling.state;
-  if (ai && RANK[ai] < RANK[ceiling.state]) state = ai; // the model may be stricter, never looser
-  return { state, ai, ceiling, constrained: !!ai && RANK[ai] > RANK[ceiling.state], strength, ev };
+  // A rule-determined Reject or Abstain is final. Otherwise the model may be stricter than the rules, never looser.
+  if (ceiling.state !== "Reject" && ceiling.state !== "Abstain" && ai && RANK[ai] < RANK[ceiling.state]) state = ai;
+  return { state, ai, ceiling, constrained: !!ai && ai !== state, strength, ev };
 }
 
 const ORDER = { Approve: 0, "Approve pilot": 1, Revise: 2, Abstain: 3, Reject: 4, Baseline: 5 };

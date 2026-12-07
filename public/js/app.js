@@ -159,7 +159,12 @@ function applyExtract(ex, typed) {
 
 async function analyzeNow() {
   setTimeout(() => progress("judge"), 2500);
-  return api("/api/analyze", { caseInfo: state.caseInfo, evidence: state.evidence, finance_inputs: state.fi, interventions: state.interventions });
+  const body = { caseInfo: state.caseInfo, evidence: state.evidence, finance_inputs: state.fi, interventions: state.interventions };
+  try { return await api("/api/analyze", body); }
+  catch (e) {
+    if (e.status === 429 || e.status === 400) throw e;
+    return api("/api/analyze", body); // one automatic retry on a transient failure
+  }
 }
 
 function showPending() {
@@ -224,7 +229,7 @@ function renderVerdictState() {
   const c = classesNow().P; const st = c?.state || state.analysis.verdict.proposal_status;
   const cls = st === "Approve" || st === "Approve pilot" ? "s-approve" : st === "Reject" ? "s-reject" : st === "Abstain" ? "s-abstain" : "s-test";
   $("#vstatus").className = `vstatus ${cls}`;
-  $("#vstatus").innerHTML = `<small>Proposal · system recommendation</small><span class="vicon" aria-hidden="true">${ST_ICON[st] || ""}</span>${esc(st)}${c?.constrained ? `<em>Model proposed ${esc(c.ai)}; limited by rule</em>` : ""}`;
+  $("#vstatus").innerHTML = `<small>Proposal · system recommendation</small><span class="vicon" aria-hidden="true">${ST_ICON[st] || ""}</span>${esc(st)}${c?.constrained ? `<em>Model proposed ${esc(c.ai)}; decision rule applied</em>` : ""}`;
 }
 
 function fmtRoi(r) { return r === null || r === undefined || !isFinite(r) ? "n/a" : `${r >= 0 ? "+" : ""}${(r * 100).toFixed(0)}%`; }

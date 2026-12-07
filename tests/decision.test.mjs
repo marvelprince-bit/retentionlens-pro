@@ -80,5 +80,12 @@ check("diff finds both changes", changed.length === 2);
 const ranked = rank([{ cls: classes.P }, { cls: classes.A1 }, { cls: classify({ fi: fc, iv: DO_NOTHING }) }]);
 check("ranking puts pilot first, baseline last", ranked[0].cls.state === "Approve pilot" && ranked[2].cls.state === "Baseline");
 
+// 11. Contradicted with no support is Reject, whatever the model says; no evidence either way is Abstain
+const rc = { target_pool: { value: 4800 }, baseline_rate: { value: 9 }, prior_rate: { value: 17.5 }, value_per_conversion: { value: 68 }, margin_pct: { value: 58 } };
+const RP = { id: "P", name: "20% coupon", kind: "discount_pct", discount_pct: { value: 20, status: "stated" }, fixed_cost: { value: 1200, status: "stated" } };
+check("contradicted, unsupported -> Reject even if model says Abstain", classify({ fi: rc, iv: RP, note: note([], "None", "Abstain", ["E9", "E10"]) }).state === "Reject");
+check("contradicted, unsupported -> Reject when model says Reject", classify({ fi: rc, iv: RP, note: note([], "None", "Reject", ["E9"]) }).state === "Reject");
+check("no evidence either way -> Abstain", classify({ fi: rc, iv: RP, note: note([], "None", "Approve pilot", []) }).state === "Abstain");
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

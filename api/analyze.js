@@ -63,7 +63,13 @@ export function finalize(data, r, evIds, evs, meta) {
     h.evidence_ids.filter((id) => !evIds.has(id)).forEach((id) => removed.push(id));
     return { ...h, rank: i + 1, playbook_ids: h.playbook_ids.filter((id) => ids.has(id)), evidence_ids: h.evidence_ids.filter((id) => evIds.has(id)) };
   });
-  data.intervention_notes = (data.intervention_notes || []).map((n) => {
+  const notedIds = new Set((data.intervention_notes || []).map((n) => n.intervention_id));
+  const unassessed = evs.filter((e) => !notedIds.has(e.id)).map((e) => e.id);
+  data.intervention_notes = [...(data.intervention_notes || []), ...unassessed.map((id) => ({
+    intervention_id: id, assessment: "Not assessed by the model in this run.", key_risk: "Unassessed option.",
+    supporting_evidence_ids: [], contradicting_evidence_ids: [], evidence_strength: "None", recommended_state: "Abstain",
+    justification: "The model did not return an assessment for this option; re-run the evaluation to assess it."
+  }))].map((n) => {
     const sup = (n.supporting_evidence_ids || []).filter((id) => evIds.has(id));
     const con = (n.contradicting_evidence_ids || []).filter((id) => evIds.has(id));
     [...(n.supporting_evidence_ids || []), ...(n.contradicting_evidence_ids || [])].filter((id) => !evIds.has(id)).forEach((id) => removed.push(id));
@@ -83,7 +89,7 @@ export function finalize(data, r, evIds, evs, meta) {
     ...data,
     economics: evs,
     retrieval: { version: r.version, mode: r.mode, ranked: r.ranked.map((x) => ({ ...x, cited: cited.has(x.id) })), entries: r.entries },
-    checks: { removed_citations: removed, adjustments },
+    checks: { removed_citations: removed, adjustments, unassessed },
     meta
   };
 }
@@ -117,8 +123,6 @@ export default async function handler(req, res) {
     const postCheck = (d) => {
       const errs = [];
       if (!(ivIds.has(d.verdict.recommended_intervention_id) && ivIds.has(d.pilot.intervention_id))) errs.push("recommended or pilot intervention id is not one of " + [...ivIds].join(", "));
-      const noted = new Set(d.intervention_notes.map((n) => n.intervention_id));
-      if ([...ivIds].some((id) => !noted.has(id))) errs.push("intervention_notes must cover every intervention id");
       return errs;
     };
     const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 56000, temperature: 0.2, postCheck, hedgeMs: 10000 });
