@@ -1,7 +1,7 @@
 [
   {
     "id": "freshcrate",
-    "label": "Subscription: delivery slip",
+    "label": "FreshCrate · Subscription",
     "title": "FreshCrate meal kits",
     "image": "samples/freshcrate.jpg",
     "csv": "samples/freshcrate_deliveries.csv",
@@ -10,7 +10,7 @@
   },
   {
     "id": "roastcraft",
-    "label": "Ecommerce: repeat orders",
+    "label": "RoastCraft · E-commerce",
     "title": "RoastCraft Direct coffee",
     "image": "samples/roastcraft.jpg",
     "situation": "Repeat purchase among first-time buyers fell from 17.5% to 9.0% this quarter. Marketing thinks customers forgot our brand after their first order.",
@@ -18,7 +18,7 @@
   },
   {
     "id": "ledgerloop",
-    "label": "B2B software: renewals",
+    "label": "LedgerLoop · B2B SaaS",
     "title": "LedgerLoop AP automation",
     "image": "samples/ledgerloop.jpg",
     "situation": "45 mid-market accounts renew between January and March 2027 and the renewal forecast has dropped from our usual 88% to 62%. Account management believes Q1 budget cuts are driving the risk. Engineering estimates the QuickBooks sync hotfix plus a re-onboarding program for affected accounts at about $18,000 in total.",

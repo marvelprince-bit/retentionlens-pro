@@ -93,7 +93,7 @@ async function useSample(id) {
   clearImage(); clearCsv();
   if (s.image) { const b = await (await fetch(s.image)).blob(); await setImage(new File([b], s.image.split("/").pop(), { type: b.type || "image/jpeg" })); }
   if (s.csv) { const t = await (await fetch(s.csv)).text(); setCsv(s.csv.split("/").pop(), t); }
-  toast(`Loaded sample: ${s.title}`);
+  toast(`Demo workspace loaded: ${s.title}`);
 }
 
 /* ---------- progress ---------- */
@@ -114,8 +114,8 @@ function stopProgress() { clearInterval(timer); $("#progress").classList.remove(
 async function evaluate() {
   show("#inputError", false); show("#runError", false); show("#savedNote", false);
   const situation = $("#situation").value.trim(), proposal = $("#proposal").value.trim();
-  if (!state.image && !state.csv && situation.length < 15) return inputError("Add evidence first: an image, a CSV, or a few sentences describing what happened.");
-  if (proposal.length < 5) return inputError("Describe what management proposes to do, for example a discount, who receives it and the budget.");
+  if (!state.image && !state.csv && situation.length < 15) return inputError("Add evidence: an artifact, a CSV extract, or a description of the situation.");
+  if (proposal.length < 5) return inputError("State the proposed intervention: offer, audience and budget.");
   $("#evaluate").disabled = true; startTimer(); progress("read");
   try {
     const ex = await api("/api/extract", { image: state.image && { mimeType: state.image.mimeType, data: state.image.data }, csv: state.csv?.text, situation, proposal });
@@ -153,9 +153,9 @@ function showPending() {
   state.analysis = null;
   const r = $("#results"); r.classList.add("on", "pending");
   $("#verdictCard").classList.add("vwait");
-  $("#vstatus").className = "vstatus"; $("#vstatus").innerHTML = "<small>Management proposal</small>Weighing";
+  $("#vstatus").className = "vstatus"; $("#vstatus").innerHTML = "<small>Management proposal</small>Pending";
   $("#vcase").textContent = state.caseInfo?.title || "Case";
-  $("#vh").textContent = "Figures extracted and priced. The AI is now weighing causes against the playbook.";
+  $("#vh").textContent = "Evidence extracted and options priced. Driver assessment in progress.";
   $("#vrec").innerHTML = "Recommendation pending"; $("#vreason").innerHTML = '<span class="shimmer"></span><span class="shimmer" style="width:70%"></span>'; $("#vadj").innerHTML = "";
   show("#insufficient", false); show("#injection", false);
   $("#stale").classList.remove("on");
@@ -171,11 +171,11 @@ function applyAnalysis(an) {
 }
 
 async function reassess() {
-  $("#reassess").disabled = true; $("#reassess").textContent = "Reassessing...";
+  $("#reassess").disabled = true; $("#reassess").textContent = "Re-running...";
   show("#runError", false);
-  try { const an = await analyzeNow(); applyAnalysis(an); toast("Reassessed with your corrected figures"); }
+  try { const an = await analyzeNow(); applyAnalysis(an); toast("Evaluation updated with corrected inputs"); }
   catch (e) { $("#runError").textContent = e.message; show("#runError", true); }
-  finally { $("#reassess").disabled = false; $("#reassess").textContent = "Reassess with corrected figures"; }
+  finally { $("#reassess").disabled = false; $("#reassess").textContent = "Re-run evaluation"; }
 }
 
 async function tryLoadSaved(id, why) {
@@ -186,7 +186,7 @@ async function tryLoadSaved(id, why) {
     applyExtract(s.extract, s.typed);
     state.saved = true;
     applyAnalysis(s.analysis);
-    $("#savedNote").innerHTML = `The live AI service did not respond (${esc(why)}). Showing a saved analysis of this sample case from ${esc(s.saved_at)}. Edits and economics still work live. <button class="btn sm" id="retryLive" type="button" style="margin-left:8px">Retry live</button>`;
+    $("#savedNote").innerHTML = `The analysis service did not respond (${esc(why)}). Showing the reference evaluation for this demo workspace from ${esc(s.saved_at)}. Economics and scenario controls remain live. <button class="btn sm" id="retryLive" type="button" style="margin-left:8px">Retry live</button>`;
     show("#savedNote", true); $("#retryLive").onclick = evaluate;
     return true;
   } catch { return false; }
@@ -210,10 +210,10 @@ function renderVerdict() {
   $("#vadj").innerHTML = adj.map((x) => `<div class="alert info" style="margin:10px 0 0">${esc(x)}</div>`).join("");
   const ins = a.insufficient_evidence;
   show("#insufficient", ins);
-  if (ins) $("#insufficient").innerHTML = `<b>Insufficient evidence for a confident diagnosis.</b> Answer these to sharpen the analysis:<ul class="clean">${a.sharpening_questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
+  if (ins) $("#insufficient").innerHTML = `<b>Insufficient evidence for a reliable assessment.</b> Provide the following to proceed:<ul class="clean">${a.sharpening_questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
   const inj = state.extract?.instructions_in_evidence || [];
   show("#injection", inj.length > 0);
-  if (inj.length) $("#injection").innerHTML = `<b>Instructions found inside the evidence were ignored.</b> The uploaded material contained text trying to direct the analysis, for example: "${esc(inj[0].slice(0, 140))}". It was treated as data only.`;
+  if (inj.length) $("#injection").innerHTML = `<b>Embedded instructions detected and ignored.</b> The submitted material contained text attempting to direct the evaluation, for example: "${esc(inj[0].slice(0, 140))}". It was treated as evidence only.`;
 }
 
 function feasClass(f) {
@@ -241,8 +241,8 @@ function renderEconomics() {
     const e = evs[i];
     const inputs = iv.kind === "discount_pct" ? costCell(iv, "discount_pct", "Discount", "%") : iv.kind === "per_conversion_cost" ? costCell(iv, "per_conversion_cost", "Cost per converting customer", "$") : "";
     let cells;
-    if (e.status === "missing_base") cells = `<td colspan="6" class="evq">Enter the missing decision inputs in section 03 to compute.</td>`;
-    else if (e.status === "missing_cost") cells = `<td colspan="6" class="evq">Enter the cost to compute. No cost is assumed.</td>`;
+    if (e.status === "missing_base") cells = `<td colspan="6" class="evq">Complete the model inputs in section 03.</td>`;
+    else if (e.status === "missing_cost") cells = `<td colspan="6" class="evq">Cost not provided. No value is assumed.</td>`;
     else {
       const be = e.status === "cannot_break_even" ? "Never" : fmt.int(e.break_even_rounded);
       cells = `<td class="num">${fmt.money(e.spend_at_risk)}</td><td class="num">${fmt.money(e.leakage)}</td><td class="num">${be}${e.lift_vs_baseline != null && e.status === "ok" ? `<div class="evq">+${fmt.ratio(e.lift_vs_baseline)} vs baseline</div>` : ""}</td>
@@ -270,19 +270,19 @@ function renderMeters(evs, rec) {
   $("#meters").innerHTML = evs.map((e) => {
     let width = 0, cls = "mid", over = "", fig = "", label = "";
     if (e.status === "cannot_break_even") { width = 100; cls = "bad"; over = "never pays back"; fig = `<b>Never</b>breaks even`; }
-    else if (e.status === "missing_base") { fig = `<b>Input needed</b>base figures missing`; label = "Enter customers targeted, current rate, revenue and margin in section 03 to price this option."; }
-    else if (e.status !== "ok") { fig = `<b>Input needed</b>cost not stated`; label = "Enter the missing cost below to price this option."; }
+    else if (e.status === "missing_base") { fig = `<b>Input required</b>base inputs missing`; label = "Base inputs missing. Complete the model inputs in section 03."; }
+    else if (e.status !== "ok") { fig = `<b>Input required</b>cost not stated`; label = "Cost not provided. Enter it in the calculation table."; }
     else {
       const s = e.share_of_headroom;
       if (s != null) {
         width = Math.min(100, s * CAP); cls = s > 1 ? "bad" : s > 0.6 ? "mid" : "good";
         if (s > 1) over = s >= 1.95 ? `${s.toFixed(1)}x the lost base` : `${Math.round(s * 100)}% of lost base`;
-        label = `Needs ${fmt.int(e.break_even_rounded)} of ${fmt.int(e.headroom)} lost customers back (${fmt.ratio(s)})`;
-      } else { width = Math.min(100, (e.lift_vs_baseline || 0) * CAP); label = `Needs ${fmt.ratio(e.lift_vs_baseline)} more conversions than baseline`; cls = "mid"; }
-      if (e.required_rate > 100) { cls = "bad"; label += ", more than 100% conversion"; }
-      fig = `<b>${fmt.int(e.break_even_rounded)}</b>to break even · ${fmt.money(e.spend_at_risk)} at risk`;
+        label = `Requires ${fmt.int(e.break_even_rounded)} of ${fmt.int(e.headroom)} lost customers (${fmt.ratio(s)})`;
+      } else { width = Math.min(100, (e.lift_vs_baseline || 0) * CAP); label = `Requires ${fmt.ratio(e.lift_vs_baseline)} lift over baseline`; cls = "mid"; }
+      if (e.required_rate > 100) { cls = "bad"; label += ", above 100% conversion"; }
+      fig = `<b>${fmt.int(e.break_even_rounded)}</b>to break even · ${fmt.money(e.spend_at_risk)} exposure`;
     }
-    return `<div class="mrow ${e.id === rec ? "rec" : ""}"><div class="nm"><small>${e.is_proposed ? "Management proposal" : e.id === rec ? "Recommended pilot" : "Alternative"}</small>${esc(e.name)}</div>
+    return `<div class="mrow ${e.id === rec ? "rec" : ""}"><div class="nm"><small>${e.is_proposed ? "Management proposal" : e.id === rec ? "Recommended" : "Alternative"}</small>${esc(e.name)}</div>
       <div><div class="evq">${esc(label)}</div><div class="meter"><i class="${cls}" style="width:${width}%"></i><span class="cap"></span>${over ? `<span class="over">${esc(over)}</span>` : ""}</div></div>
       <div class="fig">${fig}</div></div>`;
   }).join("");
@@ -295,18 +295,18 @@ function renderKpis() {
   const R = recId ? evs.find((e) => e.id === recId) : null;
   const tiles = [];
   if (P && (P.status === "ok" || P.status === "cannot_break_even")) {
-    tiles.push({ cls: "bad", l: "Proposal puts at risk", v: fmt.money(P.spend_at_risk), s: `${fmt.money(P.leakage)} of it goes to customers who would have stayed or bought anyway` });
+    tiles.push({ cls: "bad", l: "Proposal exposure", v: fmt.money(P.spend_at_risk), s: `${fmt.money(P.leakage)} paid to customers who would have converted without it` });
     const be = P.status === "cannot_break_even" ? "Never" : fmt.int(P.break_even_rounded);
-    const sub = P.headroom != null ? `extra customers needed to break even, but only ${fmt.int(P.headroom)} were lost` : "extra customers needed to break even";
-    tiles.push({ cls: P.share_of_headroom > 1 || P.status === "cannot_break_even" || P.required_rate > 100 ? "bad" : P.share_of_headroom > 0.6 ? "warn" : "good", l: "Proposal break-even", v: be, s: sub });
+    const sub = P.headroom != null ? `incremental customers required, against ${fmt.int(P.headroom)} lost` : "incremental customers required";
+    tiles.push({ cls: P.share_of_headroom > 1 || P.status === "cannot_break_even" || P.required_rate > 100 ? "bad" : P.share_of_headroom > 0.6 ? "warn" : "good", l: "Break-even requirement", v: be, s: sub });
   } else tiles.push({ cls: "warn", l: "Proposal economics", v: "Input needed", vs: true, s: "Enter the missing figures in Evidence to price the proposal" });
   if (R && R.id !== "P") {
-    tiles.push({ cls: R.status === "ok" && (R.share_of_headroom ?? 0) <= 0.6 ? "good" : "info", l: "Recommended instead", v: R.name, vs: true, s: R.status === "ok" ? `needs ${fmt.int(R.break_even_rounded)} customers back${R.share_of_headroom != null ? ` (${fmt.ratio(R.share_of_headroom)} of those lost)` : ""}, ${fmt.money(R.spend_at_risk)} at risk` : "cost input needed to price it" });
+    tiles.push({ cls: R.status === "ok" && (R.share_of_headroom ?? 0) <= 0.6 ? "good" : "info", l: "Recommended alternative", v: R.name, vs: true, s: R.status === "ok" ? `${fmt.int(R.break_even_rounded)} customers to break even${R.share_of_headroom != null ? ` (${fmt.ratio(R.share_of_headroom)} of lost)` : ""} · ${fmt.money(R.spend_at_risk)} exposure` : "cost input needed to price it" });
   } else if (state.analysis) tiles.push({ cls: "info", l: "Recommended pilot", v: state.interventions.find((i) => i.id === recId)?.name || "See verdict", vs: true, s: "Test it against a holdout before scaling" });
-  else tiles.push({ cls: "info", l: "Recommended instead", v: "Weighing options", vs: true, s: "The AI is comparing the alternatives" });
+  else tiles.push({ cls: "info", l: "Recommended alternative", v: "Pending", vs: true, s: "Option assessment in progress" });
   const h = state.analysis?.hypotheses?.[0];
-  if (h) tiles.push({ cls: "info", l: "Most likely cause", v: h.cause, vs: true, s: `${h.confidence} confidence${h.playbook_ids.length ? ` · playbook ${h.playbook_ids.join(", ")}` : ""}` });
-  else tiles.push({ cls: "info", l: "Most likely cause", v: state.analysis ? "Not enough evidence" : "Weighing evidence", vs: true, s: state.analysis ? "See the questions below" : "Matching against the playbook" });
+  if (h) tiles.push({ cls: "info", l: "Primary driver", v: h.cause, vs: true, s: `${h.confidence} confidence${h.playbook_ids.length ? ` · ${h.playbook_ids.join(", ")}` : ""}` });
+  else tiles.push({ cls: "info", l: "Primary driver", v: state.analysis ? "Insufficient evidence" : "Pending", vs: true, s: state.analysis ? "Additional inputs requested below" : "Knowledge base retrieval in progress" });
   $("#kpis").innerHTML = tiles.map((t) => `<div class="kpi ${t.cls}"><div class="kl">${esc(t.l)}</div><div class="kv ${t.vs ? "sm" : ""}">${esc(t.v)}</div><div class="ks">${esc(t.s)}</div></div>`).join("");
 }
 
@@ -320,7 +320,7 @@ function renderWhatIf() {
   const fiDef = (k, label, unit, min, max, step) => (state.fi[k]?.value != null ? { key: k, label, unit, min, max, step, get: () => state.fi[k]?.value, set: (v) => { state.fi[k] = { ...(state.fi[k] || {}), value: v, edited: true, source: state.fi[k]?.source || "text" }; } } : null);
   [fiDef("margin_pct", "Contribution margin", "%", 1, 95, 1), fiDef("baseline_rate", "Current rate, no action", "%", 0, 99, 0.5)].forEach((d) => d && defs.push(d));
   if (!defs.length) { $("#whatif").innerHTML = ""; return; }
-  $("#whatif").innerHTML = `<div class="wihead"><span>What if? Drag to test the numbers live</span><button class="btn sm ghost" type="button" id="wiReset">Reset</button></div>` + defs.map((d) => `<div class="wi"><div class="wt">${esc(d.label)} <b id="wiv-${d.key}">${d.unit === "$" ? "$" : ""}${d.get()}${d.unit === "%" ? "%" : ""}</b></div>
+  $("#whatif").innerHTML = `<div class="wihead"><span>Scenario controls</span><button class="btn sm ghost" type="button" id="wiReset">Reset</button></div>` + defs.map((d) => `<div class="wi"><div class="wt">${esc(d.label)} <b id="wiv-${d.key}">${d.unit === "$" ? "$" : ""}${d.get()}${d.unit === "%" ? "%" : ""}</b></div>
     <input type="range" id="wi-${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${d.get()}" aria-label="${esc(d.label)}">
     <div class="wr"><span>${d.unit === "$" ? "$" : ""}${d.min}${d.unit === "%" ? "%" : ""}</span><span>${d.unit === "$" ? "$" : ""}${d.max}${d.unit === "%" ? "%" : ""}</span></div></div>`).join("");
   const snapshot = { P: clone(P), fi: clone(state.fi) };
@@ -335,7 +335,7 @@ function renderWhatIf() {
   });
   $("#wiReset").onclick = () => {
     const i = state.interventions.findIndex((x) => x.id === "P"); state.interventions[i] = clone(snapshot.P); state.fi = clone(snapshot.fi);
-    renderWhatIf(); renderEvidence(); afterEdit(); toast("Reset to the extracted figures");
+    renderWhatIf(); renderEvidence(); afterEdit(); toast("Scenario reset to extracted inputs");
   };
 }
 function syncSliders() {
@@ -369,14 +369,14 @@ function renderEvidence() {
 }
 
 function citeChips(h) {
-  return `<div class="cites">${h.evidence_ids.map((id) => `<button class="cite ev" type="button" data-goto="ev-${esc(id)}" title="${esc(state.evidence.find((e) => e.id === id)?.label || "")}">${esc(id)}</button>`).join("")}${h.playbook_ids.map((id) => `<button class="cite kb" type="button" data-kb="${esc(id)}">${esc(id)} ${esc(kbTitle(id))}</button>`).join("")}${h.playbook_ids.length ? "" : `<span class="evq">no playbook entry matched</span>`}</div>`;
+  return `<div class="cites">${h.evidence_ids.map((id) => `<button class="cite ev" type="button" data-goto="ev-${esc(id)}" title="${esc(state.evidence.find((e) => e.id === id)?.label || "")}">${esc(id)}</button>`).join("")}${h.playbook_ids.map((id) => `<button class="cite kb" type="button" data-kb="${esc(id)}">${esc(id)} ${esc(kbTitle(id))}</button>`).join("")}${h.playbook_ids.length ? "" : `<span class="evq">no knowledge base match</span>`}</div>`;
 }
 function kbTitle(id) { return state.playbook?.entries.find((e) => e.id === id)?.title || ""; }
 
 function renderHyps() {
   const hs = state.analysis.hypotheses;
   $("#hyps").innerHTML = hs.map((h) => `<div class="hyp"><div class="h"><span class="cause">${h.rank}. ${esc(h.cause)}</span><span class="conf conf-${esc(h.confidence)}">${esc(h.confidence)} confidence</span></div>
-    <div class="cbar"><i style="width:${h.confidence === "High" ? 90 : h.confidence === "Medium" ? 58 : 26}%"></i></div><p>${esc(h.reasoning)}</p><p class="wcm"><b>What would change this:</b> ${esc(h.would_change_my_mind)}</p>${citeChips(h)}</div>`).join("") || `<p class="evq">No hypotheses returned.</p>`;
+    <div class="cbar"><i style="width:${h.confidence === "High" ? 90 : h.confidence === "Medium" ? 58 : 26}%"></i></div><p>${esc(h.reasoning)}</p><p class="wcm"><b>Disconfirming evidence:</b> ${esc(h.would_change_my_mind)}</p>${citeChips(h)}</div>`).join("") || `<p class="evq">No hypotheses returned.</p>`;
   $$("#hyps [data-goto]").forEach((b) => b.onclick = () => { const r = document.getElementById(b.dataset.goto); if (r) { r.scrollIntoView({ behavior: "smooth", block: "center" }); r.style.outline = "2px solid var(--cyan)"; setTimeout(() => r.style.outline = "", 1600); } });
   $$("#hyps [data-kb]").forEach((b) => b.onclick = () => openKb(b.dataset.kb));
   $$("#hyps [data-goto]").forEach((b) => { const row = () => document.getElementById(b.dataset.goto); b.onmouseenter = () => row()?.classList.add("hl"); b.onmouseleave = () => row()?.classList.remove("hl"); });
@@ -397,10 +397,10 @@ function renderPilot() {
 
 function renderKb() {
   const r = state.analysis.retrieval;
-  $("#kbHint").textContent = `Retention Playbook v${r.version}. Top ${r.ranked.length} of ${state.playbook?.entries.length || 14} entries retrieved for this case (${r.mode === "hybrid" ? "semantic embeddings blended with keyword signals" : r.mode === "keyword_fallback" ? "keyword fallback; embeddings unavailable" : r.mode}). Only these entries were given to the AI. Click an entry to read it.`;
+  $("#kbHint").textContent = `Knowledge base v${r.version}. ${r.ranked.length} of ${state.playbook?.entries.length || 14} entries retrieved (${r.mode === "hybrid" ? "hybrid semantic and keyword ranking" : r.mode === "keyword_fallback" ? "keyword ranking; semantic index unavailable" : r.mode}). Only retrieved entries are available to the model. Select an entry to view it.`;
   $("#kbList").innerHTML = r.ranked.map((x) => {
     const e = r.entries.find((y) => y.id === x.id) || state.playbook?.entries.find((y) => y.id === x.id) || {};
-    return `<div class="kbrow" id="kb-${esc(x.id)}"><div class="top"><span><b class="cite kb" style="cursor:default">${esc(x.id)}</b> ${esc(x.title)} ${x.cited ? `<span class="tag src-edited">cited</span>` : `<span class="tag src-computed">retrieved, not cited</span>`}</span>
+    return `<div class="kbrow" id="kb-${esc(x.id)}"><div class="top"><span><b class="cite kb" style="cursor:default">${esc(x.id)}</b> ${esc(x.title)} ${x.cited ? `<span class="tag src-edited">cited</span>` : `<span class="tag src-computed">retrieved</span>`}</span>
       <span class="evq">match ${x.score.toFixed(2)}<span class="scorebar"><i style="width:${Math.max(4, Math.min(100, x.score * 100))}%"></i></span></span></div>
       <div class="kbbody"><b>Applies when:</b> ${esc(e.applies_when)}<br><b>Signals:</b> ${esc((e.signals || []).join("; "))}<br><b>Low-cost test:</b> ${esc(e.low_cost_test)}<br><b>Common trap:</b> ${esc(e.common_trap)}</div></div>`;
   }).join("");
@@ -410,8 +410,8 @@ function renderKb() {
 function renderMeta() {
   const a = state.analysis;
   $("#sumText").textContent = a.executive_summary;
-  const removed = a.checks?.removed_citations?.length ? ` | ${a.checks.removed_citations.length} unsupported citation(s) removed` : "";
-  $("#meta").textContent = `Analysis model: ${a.meta?.model || "n/a"} | Extraction: ${state.extract?.meta?.model || "n/a"} | Playbook v${a.retrieval?.version}${removed}${state.saved ? " | saved sample run" : ""}`;
+  const removed = a.checks?.removed_citations?.length ? ` · ${a.checks.removed_citations.length} unsupported citation(s) removed` : "";
+  $("#meta").textContent = `Audit · evaluation ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · extraction ${state.extract?.meta?.model || "n/a"} · assessment ${a.meta?.model || "n/a"} · knowledge base v${a.retrieval?.version}${removed}${state.saved ? " · reference evaluation" : ""}`;
 }
 
 function updateStale() {
@@ -483,7 +483,7 @@ function briefText() {
 
 /* ---------- feedback ---------- */
 function fbAll() { try { return JSON.parse(localStorage.getItem("rlpro_feedback") || "[]"); } catch { return []; } }
-function fbCount() { const n = fbAll().length; $("#fbCount").textContent = n ? `${n} feedback entr${n === 1 ? "y" : "ies"} saved in this browser` : ""; }
+function fbCount() { const n = fbAll().length; $("#fbCount").textContent = n ? `${n} response${n === 1 ? "" : "s"} recorded on this device` : ""; }
 function renderStars() {
   $("#stars").innerHTML = [1, 2, 3, 4, 5].map((i) => `<button class="star ${i <= state.rating ? "on" : ""}" type="button" role="radio" aria-checked="${i === state.rating}" aria-label="${i} of 5" data-r="${i}">${i <= state.rating ? "★" : "☆"}</button>`).join("");
   $$("#stars .star").forEach((b) => b.onclick = () => { state.rating = Number(b.dataset.r); renderStars(); });
@@ -522,14 +522,14 @@ function wire() {
   $("#newCase").onclick = () => { resetResults(); clearImage(); clearCsv(); $("#situation").value = ""; $("#proposal").value = ""; state.caseId = null; $$("#samples .chip").forEach((c) => c.classList.remove("active")); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#situation").addEventListener("input", () => { state.caseId = state.caseId && SAMPLES.find((s) => s.id === state.caseId)?.situation === $("#situation").value ? state.caseId : null; });
   $("#printBrief").onclick = () => { $("#brief").innerHTML = buildBriefHtml(); window.print(); };
-  $("#copyBrief").onclick = async () => { try { await navigator.clipboard.writeText(briefText()); toast("Brief copied"); } catch { toast("Copy blocked by the browser"); } };
+  $("#copyBrief").onclick = async () => { try { await navigator.clipboard.writeText(briefText()); toast("Summary copied"); } catch { toast("Copy blocked by the browser"); } };
   $("#fbSave").onclick = () => {
-    if (!state.rating) return toast("Pick a rating first");
+    if (!state.rating) return toast("Select a rating");
     const all = fbAll(); all.push({ at: new Date().toISOString(), case: state.caseInfo?.title, verdict: state.analysis?.verdict?.proposal_status, rating: state.rating, comment: $("#fbText").value.trim() });
     try { localStorage.setItem("rlpro_feedback", JSON.stringify(all)); } catch { /* storage unavailable */ }
-    $("#fbText").value = ""; state.rating = 0; renderStars(); fbCount(); toast("Feedback saved. Thank you.");
+    $("#fbText").value = ""; state.rating = 0; renderStars(); fbCount(); toast("Rating submitted");
   };
-  $("#fbCopy").onclick = async () => { const all = fbAll(); if (!all.length) return toast("No feedback saved yet"); try { await navigator.clipboard.writeText(all.map((f) => `${f.at} | ${f.case} | verdict ${f.verdict} | ${f.rating}/5 | ${f.comment}`).join("\n")); toast("Feedback copied"); } catch { toast("Copy blocked by the browser"); } };
+  $("#fbCopy").onclick = async () => { const all = fbAll(); if (!all.length) return toast("No responses recorded on this device"); try { await navigator.clipboard.writeText(all.map((f) => `${f.at} | ${f.case} | verdict ${f.verdict} | ${f.rating}/5 | ${f.comment}`).join("\n")); toast("Responses copied"); } catch { toast("Copy blocked by the browser"); } };
   $$("[data-open]").forEach((b) => b.onclick = () => $("#" + b.dataset.open).classList.add("on"));
   $$(".drawer").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d || e.target.hasAttribute("data-close")) d.classList.remove("on"); }));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$(".drawer.on").forEach((d) => d.classList.remove("on")); });

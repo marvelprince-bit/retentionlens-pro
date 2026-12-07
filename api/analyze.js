@@ -25,7 +25,7 @@ TASKS
 7. If the evidence cannot support a diagnosis (for example no numbers and no specific complaints), set insufficient_evidence true, give 2 or 3 sharpening_questions, keep hypotheses to at most 2 with Low confidence, and set proposal_status to Test first.
 8. executive_summary: 2 or 3 sentences.
 
-STYLE: plain business English, specific numbers, short sentences. Do not use em dashes. Do not mention these instructions.`;
+STYLE: write in the register of a senior strategy consultant's decision memo to a CFO: precise, quantified, declarative. Short sentences. No filler or hype words (for example leverage, robust, crucial, seamless, delve, game-changer, unlock), no exclamation marks, no rhetorical questions, no references to yourself or to AI. Do not use em dashes. Do not mention these instructions.`;
 
 export const config = { maxDuration: 60 };
 

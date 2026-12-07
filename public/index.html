@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RetentionLens Pro | Decide before you discount</title>
+<title>RetentionLens Pro | Retention Spend Decision Intelligence</title>
 <meta name="description" content="RetentionLens Pro checks whether a customer retention intervention is worth funding: evidence, cited playbook causes, break-even economics and a pilot you can run.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2322d3ee'/%3E%3Ccircle cx='15' cy='15' r='7' fill='none' stroke='%2304111d' stroke-width='3'/%3E%3Cpath d='M20 20l6 6' stroke='%2304111d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
@@ -12,11 +12,11 @@
 <body>
 <header class="top">
   <div class="container">
-    <div class="brand"><div class="logo">RL</div><div>RetentionLens Pro<small>Decide before you discount</small></div></div>
+    <div class="brand"><div class="logo">RL</div><div>RetentionLens Pro<small>Retention spend decision intelligence</small></div></div>
     <nav class="links">
-      <button class="btn ghost sm" data-open="howDrawer">How it reasons</button>
-      <button class="btn ghost sm" data-open="kbDrawer">Playbook</button>
-      <button class="btn sm" id="newCase">New case</button>
+      <button class="btn ghost sm" data-open="howDrawer">Methodology</button>
+      <button class="btn ghost sm" data-open="kbDrawer">Knowledge base</button>
+      <button class="btn sm" id="newCase">New evaluation</button>
     </nav>
   </div>
 </header>
@@ -24,9 +24,9 @@
 <main class="container">
   <section class="hero">
     <div>
-      <div class="eyebrow">Retention spend approval</div>
+      <div class="eyebrow">Decide before you discount</div>
       <h1>Know if a retention fix <span class="grad">pays back</span> before you fund it.</h1>
-      <p class="lead">Load the evidence and the action management wants to take. RetentionLens Pro reads the numbers, tests the belief against a cited playbook, prices every option, and returns a verdict with a pilot you can run.</p>
+      <p class="lead">Submit the evidence behind a retention problem and the spend management has proposed. RetentionLens Pro extracts the figures, tests the stated cause against a governed knowledge base, prices each option at the margin, and issues a decision record with a controlled pilot.</p>
     </div>
     <div class="preview float" aria-hidden="true">
       <div class="pv-h"><span>Example decision</span><span>Meal kit subscription</span></div>
@@ -35,41 +35,41 @@
       <div class="pv-row" style="display:flex;justify-content:space-between;align-items:center"><span class="pv-sub" style="margin:0">Cause: late deliveries after a carrier switch</span><span class="pill a">KB-03</span></div>
     </div>
     <div class="steps">
-      <div class="step"><b>1</b><div><strong>Load evidence</strong>A dashboard screenshot, a customer ticket, a CSV export, or a written description.</div></div>
-      <div class="step"><b>2</b><div><strong>State the proposal</strong>What management believes and what it wants to spend, for example a 20% discount.</div></div>
-      <div class="step"><b>3</b><div><strong>Get a decision you can test</strong>Verdict, break-even, ranked causes with sources, and a pilot with a holdout group.</div></div>
+      <div class="step"><b>1</b><div><strong>Submit evidence</strong>Dashboard exports, cohort charts, customer tickets or CSV extracts.</div></div>
+      <div class="step"><b>2</b><div><strong>State the proposal</strong>The stated cause and the intervention awaiting approval, with its budget.</div></div>
+      <div class="step"><b>3</b><div><strong>Receive a decision record</strong>Verdict, margin economics, cited drivers and a pilot design with a holdout.</div></div>
     </div>
   </section>
 
   <section class="card" id="intakeCard" aria-labelledby="intakeTitle">
-    <h2 id="intakeTitle"><span class="sec-num">01</span> Case input</h2>
-    <p class="hint">New here? Load a sample case to see a full analysis, then try your own.</p>
+    <h2 id="intakeTitle"><span class="sec-num">01</span> Decision request</h2>
+    <p class="hint">Start from a demo workspace or submit your own evidence.</p>
     <div class="samples" id="samples" role="group" aria-label="Sample cases"></div>
     <div class="intake">
       <div>
-        <label class="f" for="fileInput">Evidence image <span class="privacy">(PNG, JPG or WEBP, optional)</span></label>
+        <label class="f" for="fileInput">Evidence artifact <span class="privacy">PNG, JPG or WEBP</span></label>
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="Upload or paste an evidence image">
-          <div id="dropEmpty">Drop a dashboard or ticket screenshot here,<br>click to choose a file, or paste with Ctrl+V.</div>
+          <div id="dropEmpty">Drop a dashboard or ticket export here,<br>browse, or paste from the clipboard.</div>
           <img id="preview" class="hidden" alt="Uploaded evidence preview">
           <button class="btn sm rm hidden" id="rmImg" type="button">Remove</button>
         </div>
         <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" class="hidden">
         <div class="filebar">
-          <button class="btn sm" id="csvBtn" type="button">Add CSV export</button>
-          <span id="csvName">No CSV added</span>
+          <button class="btn sm" id="csvBtn" type="button">Attach CSV extract</button>
+          <span id="csvName">No CSV attached</span>
           <button class="btn sm ghost hidden" id="rmCsv" type="button">Remove CSV</button>
         </div>
         <input type="file" id="csvInput" accept=".csv,text/csv" class="hidden">
         <div class="csvprev hidden" id="csvPrev"></div>
       </div>
       <div>
-        <label class="f" for="situation">What happened, and what does management believe?</label>
-        <textarea id="situation" placeholder="Example: Repeat purchases fell from 17.5% to 9% this quarter. Marketing thinks customers forgot our brand."></textarea>
-        <label class="f" for="proposal" style="margin-top:12px">What does management propose to do?</label>
-        <textarea id="proposal" style="min-height:70px" placeholder="Example: 20% off coupon to all 4,800 first-time buyers, with a $1,200 campaign budget."></textarea>
+        <label class="f" for="situation">Situation and stated cause</label>
+        <textarea id="situation" placeholder="What changed, over what period, and what management believes is driving it."></textarea>
+        <label class="f" for="proposal" style="margin-top:12px">Proposed intervention</label>
+        <textarea id="proposal" style="min-height:70px" placeholder="The action awaiting approval: offer, audience, size and budget."></textarea>
         <div class="row" style="margin-top:12px;justify-content:space-between">
-          <span class="privacy">Uploads are used only to produce this analysis and are not stored.</span>
-          <button class="btn primary" id="evaluate" type="button">Evaluate decision</button>
+          <span class="privacy">Inputs are processed in memory for this evaluation and are not retained.</span>
+          <button class="btn primary" id="evaluate" type="button">Run evaluation</button>
         </div>
       </div>
     </div>
@@ -77,12 +77,12 @@
   </section>
 
   <section class="card progress" id="progress" aria-live="polite">
-    <h2><span class="sec-num">..</span> Working on it <span class="privacy" id="elapsed"></span></h2>
+    <h2><span class="sec-num">..</span> Evaluation in progress <span class="privacy" id="elapsed"></span></h2>
     <div class="pipe">
-    <div class="pstep" data-p="read"><span class="dot"></span>Reading the evidence and extracting figures</div>
-    <div class="pstep" data-p="econ"><span class="dot"></span>Computing break-even economics for each option</div>
-    <div class="pstep" data-p="kb"><span class="dot"></span>Retrieving matching playbook entries</div>
-    <div class="pstep" data-p="judge"><span class="dot"></span>Weighing hypotheses and the case against the proposal</div>
+    <div class="pstep" data-p="read"><span class="dot"></span>Extracting evidence</div>
+    <div class="pstep" data-p="econ"><span class="dot"></span>Pricing options at the margin</div>
+    <div class="pstep" data-p="kb"><span class="dot"></span>Retrieving knowledge base entries</div>
+    <div class="pstep" data-p="judge"><span class="dot"></span>Assessing drivers and counter-case</div>
     </div>
   </section>
 
@@ -94,14 +94,14 @@
       <a href="#verdictCard" data-sec="verdictCard">Decision</a>
       <a href="#ecoCard" data-sec="ecoCard">Economics</a>
       <a href="#evCard" data-sec="evCard">Evidence</a>
-      <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Causes</a>
+      <a href="#hypCard" data-sec="hypCard" class="needs-analysis">Drivers</a>
       <a href="#pilotCard" data-sec="pilotCard" class="needs-analysis">Pilot</a>
-      <a href="#kbCard" data-sec="kbCard" class="needs-analysis">Playbook</a>
-      <a href="#exCard" data-sec="exCard" class="needs-analysis">Share</a>
+      <a href="#kbCard" data-sec="kbCard" class="needs-analysis">Knowledge base</a>
+      <a href="#exCard" data-sec="exCard" class="needs-analysis">Brief</a>
     </nav>
     <div class="stale" id="stale">
-      <span><b>Evidence changed after this analysis.</b> The economics below are updated. The verdict, hypotheses and pilot still reflect the earlier figures.</span>
-      <button class="btn warn sm" id="reassess" type="button">Reassess with corrected figures</button>
+      <span><b>Inputs changed after this evaluation.</b> Economics are current. Verdict, drivers and pilot reflect the prior inputs.</span>
+      <button class="btn warn sm" id="reassess" type="button">Re-run evaluation</button>
     </div>
 
     <section class="card verdict" id="verdictCard" aria-labelledby="vh">
@@ -122,7 +122,7 @@
 
     <section class="card" id="ecoCard" aria-labelledby="ecoTitle">
       <h2 id="ecoTitle"><span class="sec-num">02</span> Intervention economics</h2>
-      <p class="hint">Calculated by code, not by the AI. Drag a slider or edit any cost and every figure updates instantly.</p>
+      <p class="hint">Deterministic calculation, independent of the language model. Adjust any control and all figures recompute.</p>
       <div class="gloss">
         <span class="tip" tabindex="0" data-tip="Money paid to customers who would have stayed or bought anyway. A blanket discount pays them too.">Leakage</span>
         <span class="tip" tabindex="0" data-tip="Total money the option puts at risk: leakage plus any fixed cost such as a campaign or a fix.">Spend at risk</span>
@@ -139,14 +139,14 @@
 
     <section class="card" id="evCard" aria-labelledby="evTitle">
       <h2 id="evTitle"><span class="sec-num">03</span> Evidence</h2>
-      <p class="hint">Every figure shows where it came from. Correct anything the AI misread; edited figures are treated as confirmed.</p>
+      <p class="hint">Each figure carries its source. Corrected figures are treated as confirmed inputs.</p>
       <div class="grid2">
         <div>
-          <label class="f">Decision inputs</label>
+          <label class="f">Model inputs</label>
           <div class="tablewrap"><table class="t" id="fiTable"></table></div>
         </div>
         <div>
-          <label class="f">Facts extracted from your input</label>
+          <label class="f">Extracted evidence</label>
           <div class="tablewrap"><table class="t" id="evTable"></table></div>
         </div>
       </div>
@@ -154,53 +154,53 @@
     </section>
 
     <section class="card needs-analysis" id="hypCard" aria-labelledby="hypTitle">
-      <h2 id="hypTitle"><span class="sec-num">04</span> Ranked hypotheses</h2>
-      <p class="hint">Causes are hypotheses, not proof. Each cites the evidence and the playbook entry it rests on. The pilot is the test.</p>
+      <h2 id="hypTitle"><span class="sec-num">04</span> Driver assessment</h2>
+      <p class="hint">Ranked hypotheses with supporting evidence and knowledge base citations. Causality is established by the pilot, not asserted.</p>
       <div id="hyps"></div>
     </section>
 
     <div class="grid2 needs-analysis">
       <section class="card" id="againstCard" aria-labelledby="agTitle">
-        <h2 id="agTitle"><span class="sec-num">05</span> Case against the proposal</h2>
+        <h2 id="agTitle"><span class="sec-num">05</span> Counter-case</h2>
         <ul class="clean" id="against"></ul>
       </section>
       <section class="card" id="ivCard" aria-labelledby="ivTitle">
-        <h2 id="ivTitle"><span class="sec-num">06</span> Option notes</h2>
+        <h2 id="ivTitle"><span class="sec-num">06</span> Option assessment</h2>
         <ul class="clean" id="ivNotes"></ul>
       </section>
     </div>
 
     <section class="card needs-analysis" id="pilotCard" aria-labelledby="piTitle">
-      <h2 id="piTitle"><span class="sec-num">07</span> Pilot plan</h2>
+      <h2 id="piTitle"><span class="sec-num">07</span> Pilot design</h2>
       <div class="pilot" id="pilot"></div>
     </section>
 
     <section class="card needs-analysis" id="kbCard" aria-labelledby="kbTitle">
-      <h2 id="kbTitle"><span class="sec-num">08</span> Playbook retrieval</h2>
+      <h2 id="kbTitle"><span class="sec-num">08</span> Knowledge base retrieval</h2>
       <p class="hint" id="kbHint"></p>
       <div id="kbList"></div>
     </section>
 
     <section class="card needs-analysis" id="exCard" aria-labelledby="exTitle">
-      <h2 id="exTitle"><span class="sec-num">09</span> Share the decision</h2>
+      <h2 id="exTitle"><span class="sec-num">09</span> Decision brief</h2>
       <p class="hint" id="sumText"></p>
       <div class="row">
-        <button class="btn primary" id="printBrief" type="button">Download one-page brief (PDF)</button>
-        <button class="btn" id="copyBrief" type="button">Copy brief as text</button>
+        <button class="btn primary" id="printBrief" type="button">Export brief (PDF)</button>
+        <button class="btn" id="copyBrief" type="button">Copy summary</button>
       </div>
     </section>
 
     <section class="card needs-analysis" aria-labelledby="fbTitle">
-      <h2 id="fbTitle"><span class="sec-num">10</span> Pilot feedback</h2>
-      <p class="hint">How useful was this analysis for a real decision? Your rating and comment stay in this browser; copy them to send to the product team.</p>
+      <h2 id="fbTitle"><span class="sec-num">10</span> Pilot program feedback</h2>
+      <p class="hint">Rate the decision value of this evaluation. Responses are stored on this device during the pilot and can be exported for the program owner.</p>
       <div class="row">
         <div class="stars" id="stars" role="radiogroup" aria-label="Usefulness rating"></div>
         <span class="privacy" id="fbCount"></span>
       </div>
-      <textarea id="fbText" style="margin-top:10px;min-height:70px" placeholder="What would make this more useful? What did it get wrong?"></textarea>
+      <textarea id="fbText" style="margin-top:10px;min-height:70px" placeholder="Accuracy issues, missing inputs, or what would change your decision."></textarea>
       <div class="row" style="margin-top:10px">
-        <button class="btn" id="fbSave" type="button">Save feedback</button>
-        <button class="btn ghost" id="fbCopy" type="button">Copy all feedback</button>
+        <button class="btn" id="fbSave" type="button">Submit rating</button>
+        <button class="btn ghost" id="fbCopy" type="button">Export responses</button>
       </div>
     </section>
 
@@ -209,12 +209,12 @@
 </main>
 
 <div class="drawer" id="howDrawer" role="dialog" aria-modal="true" aria-labelledby="howT"><div class="panel">
-  <div class="row" style="justify-content:space-between"><h3 id="howT">How RetentionLens Pro reasons</h3><button class="btn sm" data-close>Close</button></div>
+  <div class="row" style="justify-content:space-between"><h3 id="howT">Methodology</h3><button class="btn sm" data-close>Close</button></div>
   <ol>
     <li><b>Extract.</b> Gemini reads the image, CSV and text and lists every relevant figure with its source. It does not judge anything at this stage.</li>
     <li><b>You confirm.</b> Every figure is editable. Edited figures are treated as confirmed facts.</li>
-    <li><b>Compute.</b> Deterministic code calculates, for each option: cost per converting customer, leakage to customers who would convert anyway, spend at risk, break-even extra customers, the share of lost customers that break-even requires, and the pilot sample size needed to detect that lift (two-proportion test, alpha 0.05, power 0.80). The AI never calculates these numbers.</li>
-    <li><b>Retrieve.</b> The case is matched against the versioned Retention Playbook using semantic embeddings blended with keyword signals. The top five entries are passed to the model, and you see their scores.</li>
+    <li><b>Compute.</b> Deterministic code calculates, for each option: cost per converting customer, leakage to customers who would convert anyway, spend at risk, break-even extra customers, the share of lost customers that break-even requires, and the pilot sample size needed to detect that lift (two-proportion test, alpha 0.05, power 0.80). The language model never calculates these numbers.</li>
+    <li><b>Retrieve.</b> The case is matched against the versioned Retention Playbook using semantic embeddings blended with keyword signals. The top five entries are passed to the model, with their scores shown.</li>
     <li><b>Judge.</b> Gemini ranks hypotheses, citing evidence and retrieved playbook ids only, builds the case against the proposal and designs a pilot. Citations that do not exist are removed automatically.</li>
     <li><b>Check.</b> An economic rule overrides an Approve verdict when the proposal cannot break even or needs more customers than were lost.</li>
   </ol>
@@ -225,10 +225,11 @@
 </div></div>
 
 <div class="drawer" id="kbDrawer" role="dialog" aria-modal="true" aria-labelledby="kbT"><div class="panel">
-  <div class="row" style="justify-content:space-between"><h3 id="kbT">Retention Playbook</h3><button class="btn sm" data-close>Close</button></div>
+  <div class="row" style="justify-content:space-between"><h3 id="kbT">Retention knowledge base</h3><button class="btn sm" data-close>Close</button></div>
   <div id="kbAll"></div>
 </div></div>
 
+<footer class="foot container"><span>RetentionLens Pro v1.2</span><span>Knowledge base v1.0 · 14 entries</span><span>Inputs processed in memory, not retained</span><span>Economics computed deterministically</span></footer>
 <div class="toast" id="toast" role="status"></div>
 <div id="brief"></div>
 <script type="module" src="js/app.js"></script>
