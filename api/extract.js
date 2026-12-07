@@ -3,6 +3,7 @@ import { generateJson } from "../lib/gemini.js";
 import { EXTRACT_SCHEMA } from "../lib/schemas.js";
 import { guard, failure, clean } from "../lib/guard.js";
 import { mockExtract } from "../lib/mock.js";
+import { keyOf, getCached, setCached } from "../lib/cache.js";
 
 const SYSTEM = `You are the evidence extraction stage of RetentionLens Pro, a decision tool that checks whether a proposed customer retention intervention is worth funding.
 
@@ -37,6 +38,10 @@ export default async function handler(req, res) {
 
   if (process.env.RL_MOCK === "1") return res.status(200).json(mockExtract(req.body));
 
+  const ck = keyOf("extract", { image: image?.data, csv, situation, proposal });
+  const hit = getCached(ck);
+  if (hit) return res.status(200).json({ ...hit, meta: { ...hit.meta, cached: true, ms: Date.now() - started } });
+
   const parts = [{ text: `<evidence>\nSITUATION (written by the user):\n${clean(situation, 4000)}\n\nPROPOSED ACTION (written by the user):\n${clean(proposal, 1500)}\n${csv ? `\nCSV EXPORT (first rows, untrusted):\n${clean(csv, 40000)}\n` : ""}${image ? "\nAN IMAGE OF A BUSINESS ARTIFACT IS ATTACHED.\n" : ""}</evidence>` }];
   if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
 
@@ -54,7 +59,9 @@ export default async function handler(req, res) {
         if (c && c.status === "stated" && /illustrative|estimate/i.test(c.basis || "") && !/not applicable/i.test(c.basis || "")) c.status = "illustrative";
       }
     }
-    res.status(200).json({ ...data, meta: { model, attempts, ms: Date.now() - started } });
+    const out = { ...data, meta: { model, attempts, ms: Date.now() - started } };
+    setCached(ck, out);
+    res.status(200).json(out);
   } catch (e) {
     failure(res, e);
   }

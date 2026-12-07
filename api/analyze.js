@@ -4,6 +4,7 @@ import { ANALYZE_SCHEMA } from "../lib/schemas.js";
 import { retrieve } from "../lib/retrieval.js";
 import { guard, failure, clean } from "../lib/guard.js";
 import { mockAnalyze } from "../lib/mock.js";
+import { keyOf, getCached, setCached } from "../lib/cache.js";
 import { evaluateAll, economicGate, fmt } from "../public/js/finance.js";
 
 const SYSTEM = `You are the decision stage of RetentionLens Pro. A manager wants to fund a customer retention intervention. Your job is to judge it against the evidence and the economics, and recommend what to test.
@@ -112,6 +113,10 @@ export default async function handler(req, res) {
     return res.status(200).json(finalize(m, r, new Set(evidence.map((e) => e.id)), evs, m.meta));
   }
 
+  const ck = keyOf("analyze", { caseInfo, evidence, finance_inputs, interventions });
+  const hit = getCached(ck);
+  if (hit) return res.status(200).json({ ...hit, meta: { ...hit.meta, cached: true, ms: Date.now() - started } });
+
   try {
     const r = await retrieve(clean(query, 6000), 5);
     const kbText = r.entries.map((e) => `[${e.id}] ${e.title}\n  applies when: ${e.applies_when}\n  signals: ${e.signals.join("; ")}\n  low-cost test: ${e.low_cost_test}\n  cost drivers: ${e.cost_drivers}\n  common trap: ${e.common_trap}`).join("\n");
@@ -127,7 +132,9 @@ export default async function handler(req, res) {
     };
     const { data, model, attempts } = await generateJson({ system: SYSTEM, parts, schema: ANALYZE_SCHEMA, deadline: started + 56000, temperature: 0.2, postCheck, hedgeMs: 10000 });
 
-    res.status(200).json(finalize(data, r, evIds, evs, { model, attempts, ms: Date.now() - started }));
+    const out = finalize(data, r, evIds, evs, { model, attempts, ms: Date.now() - started });
+    setCached(ck, out);
+    res.status(200).json(out);
   } catch (e) {
     failure(res, e);
   }

@@ -595,7 +595,7 @@ function renderKb() {
 function renderMeta() {
   const a = state.analysis;
   const removed = a.checks?.removed_citations?.length ? ` · ${a.checks.removed_citations.length} unsupported citation(s) removed` : "";
-  $("#meta").textContent = `Audit · evaluation ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · extraction ${state.extract?.meta?.model || "n/a"} · assessment ${a.meta?.model || "n/a"} · knowledge base v${a.retrieval?.version}${removed}${state.saved ? " · reference evaluation" : ""}`;
+  $("#meta").textContent = `Audit · evaluation ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC · extraction ${state.extract?.meta?.model || "n/a"} · assessment ${a.meta?.model || "n/a"}${a.meta?.cached ? " (repeat request, served from memory)" : ""} · knowledge base v${a.retrieval?.version}${removed}${state.saved ? " · reference evaluation" : ""}`;
 }
 
 function updateStale() {
