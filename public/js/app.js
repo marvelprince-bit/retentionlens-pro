@@ -300,11 +300,19 @@ function renderDiff() {
 
 const DECISIONS = ["Approve", "Approve pilot", "Revise", "Reject", "Abstain"];
 function selectedOptions() { return allOptions().filter((iv) => state.selected.has(iv.id)); }
+function recommendedId() {
+  const id = state.analysis?.verdict?.recommended_intervention_id;
+  if (id && allOptions().some((iv) => iv.id === id)) return id;
+  const top = rank(allOptions().map((iv) => ({ iv, cls: classesNow()[iv.id] }))).find((x) => !x.iv.is_baseline);
+  return top ? top.iv.id : null;
+}
 function renderStudio() {
   if (!state.analysis || !$("#stSel")) return;
   const classes = classesNow();
   const sel = selectedOptions();
-  $("#stSel").innerHTML = sel.length ? sel.map((iv) => `<div class="stopt"><span>${esc(iv.name)}</span>${stBadge(classes[iv.id].state)}</div>`).join("") : `<p class="evq">Select one or more options in the decision workspace.</p>`;
+  const recId = recommendedId();
+  $("#stSel").innerHTML = sel.length ? sel.map((iv) => `<div class="stopt"><span>${esc(iv.name)}</span>${stBadge(classes[iv.id].state)}</div>`).join("")
+    : `<p class="evq">No option selected yet. Choose a decision below to apply it to the recommended option${recId ? `, <b>${esc(ivName(recId))}</b>` : ""}, or tick options in the decision workspace.</p>`;
   const real = sel.filter((iv) => !iv.is_baseline);
   let combo = "";
   if (real.length) {
@@ -319,7 +327,12 @@ function renderStudio() {
   }
   $("#stCombo").innerHTML = combo;
   $("#stDec").innerHTML = DECISIONS.map((d) => `<button type="button" role="radio" aria-checked="${state.choice === d}" class="stchoice ${state.choice === d ? "on" : ""}" data-d="${esc(d)}">${stBadge(d)}</button>`).join("");
-  $$("#stDec [data-d]").forEach((b) => b.onclick = () => { state.choice = b.dataset.d; renderStudio(); });
+  $$("#stDec [data-d]").forEach((b) => b.onclick = () => {
+    state.choice = b.dataset.d;
+    // A decision with nothing selected applies to the recommended option, shown above so the manager can change it.
+    if (!state.selected.size && recommendedId()) { state.selected = new Set([recommendedId()]); state.ack = false; renderWorkspace(); }
+    renderStudio();
+  });
   const chk = overrideCheck(state.choice, sel, classes);
   const why = $("#stWhy").value.trim(), who = $("#stWho").value.trim();
   $("#stWhyReq").textContent = chk.override ? "required: this departs from the system recommendation" : "recommended";
@@ -328,7 +341,7 @@ function renderStudio() {
   const ackEl = $("#stAck"); if (ackEl) ackEl.onchange = () => { state.ack = ackEl.checked; renderStudio(); };
   const cf = conflicts(real);
   const missing = [];
-  if (!sel.length) missing.push("select an option");
+  if (!sel.length) missing.push("tick an option in the decision workspace");
   if (!state.choice) missing.push("choose a decision");
   if (!who) missing.push("name the decision maker");
   if (chk.override && why.length < 30) missing.push("write a justification of at least 30 characters");
@@ -359,7 +372,7 @@ function renderRecorded() {
   host.innerHTML = `<div class="recd ${r.override ? "ovr" : ""}"><div><small>Decision recorded ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))}</small>
     <b>${stBadge(r.decision)} ${esc(r.options.map((o) => o.name).join(" + "))}</b><span>by ${esc(r.by)}${r.override ? " · override of the system recommendation" : " · consistent with the system recommendation"}${r.hardGate ? " · economic gate acknowledged" : ""}</span>
     ${r.justification ? `<p>${esc(r.justification)}</p>` : ""}${changed ? `<p class="cflag bad">Inputs changed after this decision was recorded. Record again to update.</p>` : ""}</div>
-    <button class="btn primary" type="button" id="stDl">Download decision record</button></div>`;
+    <button class="btn primary" type="button" id="stDl">Download decision brief (PDF)</button></div>`;
   $("#stDl").onclick = downloadReport;
 }
 
@@ -700,7 +713,7 @@ function buildBriefHtml() {
   const r = state.recorded;
   const decision = r ? `<div class="bk-stamp ${r.override ? "ov" : ""}"><div class="bk-l">Management decision</div><div class="bk-sv">${bkPill(r.decision)} ${esc(shorten(r.options.map((o) => o.name).join(" + "), 90))}</div>
       <div class="bk-s">By ${esc(r.by)} · ${esc(new Date(r.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }))} · ${r.override ? "Override of the system recommendation" : "Follows the system recommendation"}${r.hardGate ? " · economic gate failure acknowledged" : ""}</div>
-      ${r.override && r.justification ? `<div class="bk-just">“${esc(shorten(r.justification, 220))}”</div>` : ""}</div>`
+      ${r.justification ? `<div class="bk-just">“${esc(shorten(r.justification, 220))}”</div>` : ""}</div>`
     : `<div class="bk-stamp pend"><div class="bk-l">Management decision</div><div class="bk-sv">Awaiting approval</div><div class="bk-s">This brief records the system recommendation. A manager approves or overrides it in the decision workspace.</div></div>`;
 
   const diff = assumptionDiff(state.orig?.fi, state.fi, state.orig?.ivs, state.interventions);
