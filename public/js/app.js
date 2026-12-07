@@ -466,15 +466,48 @@ function briefData() {
 }
 function buildBriefHtml() {
   const { a, evs, stale } = briefData(); const v = a.verdict; const p = a.pilot;
-  const ecoRows = evs.map((e) => `<tr><td>${esc(e.name)}${e.is_proposed ? " (proposal)" : ""}${e.id === v.recommended_intervention_id ? " (recommended)" : ""}</td><td>${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.spend_at_risk) : "input needed"}</td><td>${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.leakage) : ""}</td><td>${e.status === "ok" ? fmt.int(e.break_even_rounded) : e.status === "cannot_break_even" ? "Never" : ""}</td><td>${e.share_of_headroom != null ? fmt.ratio(e.share_of_headroom) : "n/a"}</td><td>${esc(e.feasibility || "")}${e.cost_status === "illustrative" ? " (illustrative cost)" : ""}</td></tr>`).join("");
-  return `<h1>Retention Decision Brief: ${esc(state.caseInfo.title)}</h1>
-  <div class="muted">RetentionLens Pro | ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })} | Playbook v${esc(a.retrieval.version)}${stale ? " | NOTE: figures edited after this analysis; reassess before deciding" : ""}</div>
-  <h2>Decision</h2><p><b>Management proposal: ${esc(v.proposal_status)}.</b> ${esc(v.headline)} Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b>. ${esc(v.reason)}</p>
-  <h2>Economics (computed)</h2><table><tr><th>Option</th><th>Spend at risk</th><th>Leakage</th><th>Break-even extra customers</th><th>Share of lost customers needed</th><th>Feasibility</th></tr>${ecoRows}</table>
-  <h2>Ranked hypotheses</h2><ol>${a.hypotheses.map((h) => `<li><b>${esc(h.cause)}</b> (${esc(h.confidence)}; evidence ${esc(h.evidence_ids.join(", "))}; playbook ${esc(h.playbook_ids.join(", ") || "none")}). ${esc(h.reasoning)}</li>`).join("")}</ol>
-  <h2>Case against the proposal</h2><ul>${a.case_against_proposal.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-  <h2>Pilot</h2><p><b>Treatment:</b> ${esc(p.treatment)} <b>Holdout:</b> ${esc(p.holdout)} <b>Primary metric:</b> ${esc(p.primary_metric)}. <b>Guardrail:</b> ${esc(p.guardrail_metric)}. <b>Duration:</b> ${p.duration_days} days. <b>Scale if:</b> ${esc(p.scale_rule)} <b>Stop if:</b> ${esc(p.stop_rule)}</p>
-  <p class="muted">Hypotheses are not proven causes; the pilot is the test. Economics are calculated by deterministic formulas from the figures shown in the app.</p>`;
+  const P = evs.find((e) => e.id === "P"); const R = evs.find((e) => e.id === v.recommended_intervention_id);
+  const h1 = a.hypotheses[0];
+  const date = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const cls = v.proposal_status === "Approve" ? "ok" : v.proposal_status === "Reject" ? "no" : "tf";
+  const be = (e) => !e ? "n/a" : e.status === "ok" ? fmt.int(e.break_even_rounded) : e.status === "cannot_break_even" ? "Never" : "Input required";
+  const kpi = (l, val, sub) => `<td><div class="bk-l">${esc(l)}</div><div class="bk-v">${esc(val)}</div><div class="bk-s">${esc(sub)}</div></td>`;
+  const ecoRows = evs.map((e) => `<tr${e.id === v.recommended_intervention_id ? ' class="rec"' : ""}><td><b>${esc(e.name)}</b><br><span class="bk-s">${e.is_proposed ? "Management proposal" : e.id === v.recommended_intervention_id ? "Recommended" : "Alternative"}</span></td>
+    <td class="n">${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.spend_at_risk) : "Input required"}</td>
+    <td class="n">${e.status === "ok" || e.status === "cannot_break_even" ? fmt.money(e.leakage) : ""}</td>
+    <td class="n">${be(e)}</td>
+    <td class="n">${e.share_of_headroom != null ? fmt.ratio(e.share_of_headroom) : "n/a"}</td>
+    <td>${esc(e.feasibility || "")}${e.cost_status === "illustrative" ? " (illustrative cost)" : ""}</td></tr>`).join("");
+  const inputs = FI_ROWS.map(([k, label, unit]) => { const f = state.fi[k] || {}; const val = f.value == null ? "Missing" : unit === "$" ? fmt.money(f.value) : unit === "%" ? `${f.value}%` : fmt.int(f.value); return `<tr><td>${esc(label)}</td><td class="n">${esc(val)}</td><td>${f.edited ? "User-corrected" : esc((SRC_LABEL[f.source] || [f.source || "Missing"])[0])}</td></tr>`; }).join("");
+  const sizeTxt = R?.pilot ? `${fmt.int(R.pilot.n_per_arm)} per arm (alpha 0.05, power 0.80)` : "Not computable from current inputs";
+  return `<div class="bk">
+  <div class="bk-top"><div><div class="bk-brand">RetentionLens Pro</div><div class="bk-doc">Retention Decision Record</div></div><div class="bk-meta">${esc(date)}<br>Knowledge base v${esc(a.retrieval.version)}</div></div>
+  <h1>${esc(state.caseInfo.title)}</h1>
+  ${stale ? '<div class="bk-warn">Inputs were edited after this evaluation. Re-run before relying on the verdict.</div>' : ""}
+  <div class="bk-dec ${cls}"><div class="bk-stat"><span>Management proposal</span>${esc(v.proposal_status)}</div><div><div class="bk-head">${esc(v.headline)}</div><div class="bk-rec">Recommended pilot: <b>${esc(ivName(v.recommended_intervention_id))}</b></div><div class="bk-reason">${esc(v.reason)}</div></div></div>
+  <table class="bk-kpi"><tr>
+    ${kpi("Proposal exposure", P && P.spend_at_risk != null ? fmt.money(P.spend_at_risk) : "Input required", P && P.leakage != null ? `${fmt.money(P.leakage)} leakage to customers who would convert anyway` : "")}
+    ${kpi("Proposal break-even", be(P), P?.headroom != null ? `customers required, against ${fmt.int(P.headroom)} lost` : "incremental customers required")}
+    ${kpi("Recommended break-even", be(R), R?.share_of_headroom != null ? `${fmt.ratio(R.share_of_headroom)} of lost customers` : "")}
+    ${kpi("Primary driver", h1 ? h1.confidence + " confidence" : "Insufficient evidence", h1 ? h1.cause : "")}
+  </tr></table>
+  <h2>Option economics</h2>
+  <table class="bk-t"><tr><th>Option</th><th>Spend at risk</th><th>Leakage</th><th>Break-even customers</th><th>Share of lost needed</th><th>Feasibility</th></tr>${ecoRows}</table>
+  <div class="bk-cols"><div>
+  <h2>Driver assessment</h2><ol>${a.hypotheses.map((h) => `<li><b>${esc(h.cause)}</b> <span class="bk-s">(${esc(h.confidence)}; evidence ${esc(h.evidence_ids.join(", ") || "none")}; ${esc(h.playbook_ids.join(", ") || "no knowledge base match")})</span><br>${esc(h.reasoning)}</li>`).join("")}</ol>
+  </div><div>
+  <h2>Counter-case to the proposal</h2><ul>${a.case_against_proposal.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+  </div></div>
+  <div class="bk-sec"><h2>Pilot design</h2>
+  <table class="bk-t"><tr><th style="width:22%">Intervention</th><td>${esc(ivName(p.intervention_id))}</td><th style="width:16%">Duration</th><td>${p.duration_days} days</td></tr>
+  <tr><th>Treatment</th><td>${esc(p.treatment)}</td><th>Holdout</th><td>${esc(p.holdout)}</td></tr>
+  <tr><th>Primary metric</th><td>${esc(p.primary_metric)}</td><th>Guardrail</th><td>${esc(p.guardrail_metric)}</td></tr>
+  <tr><th>Sample size</th><td colspan="3">${esc(sizeTxt)}</td></tr>
+  <tr><th>Scale rule</th><td colspan="3">${esc(p.scale_rule)}</td></tr><tr><th>Stop rule</th><td colspan="3">${esc(p.stop_rule)}</td></tr></table></div>
+  <div class="bk-sec"><h2>Model inputs and sources</h2>
+  <table class="bk-t bk-half"><tr><th>Input</th><th>Value</th><th>Source</th></tr>${inputs}</table></div>
+  <div class="bk-foot">Economics are computed deterministically from the inputs shown. Drivers are hypotheses supported by cited evidence; causality is established by the pilot. Extraction ${esc(state.extract?.meta?.model || "n/a")}, assessment ${esc(a.meta?.model || "n/a")}.</div>
+  </div>`;
 }
 function briefText() {
   const { a, evs } = briefData(); const v = a.verdict; const p = a.pilot;
@@ -526,7 +559,11 @@ function wire() {
   $("#reassess").onclick = reassess;
   $("#newCase").onclick = () => { resetResults(); clearImage(); clearCsv(); $("#situation").value = ""; $("#proposal").value = ""; state.caseId = null; $$("#samples .chip").forEach((c) => c.classList.remove("active")); window.scrollTo({ top: 0, behavior: "smooth" }); };
   $("#situation").addEventListener("input", () => { state.caseId = state.caseId && SAMPLES.find((s) => s.id === state.caseId)?.situation === $("#situation").value ? state.caseId : null; });
-  $("#printBrief").onclick = () => { $("#brief").innerHTML = buildBriefHtml(); window.print(); };
+  $("#printBrief").onclick = () => {
+    $("#brief").innerHTML = buildBriefHtml();
+    const t = document.title; document.title = `RetentionLens Decision Record - ${(state.caseInfo?.title || "Evaluation").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()}`;
+    window.print(); setTimeout(() => { document.title = t; }, 1000);
+  };
   $("#copyBrief").onclick = async () => { try { await navigator.clipboard.writeText(briefText()); toast("Summary copied"); } catch { toast("Copy blocked by the browser"); } };
   $("#fbSave").onclick = () => {
     if (!state.rating) return toast("Select a rating");
